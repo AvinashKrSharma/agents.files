@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# agents.files installer
+# Symlinks skills, agents, contexts, hooks, and config into ~/.claude/
+#
+# Usage:
+#   ./install.sh              # install everything
+#   ./install.sh --skills     # skills only
+#   ./install.sh --agents     # agents only
+#   ./install.sh --contexts   # contexts only
+#   ./install.sh --hooks      # hooks only (symlink)
+#   ./install.sh --settings   # merge portable settings into settings.json
+#   ./install.sh --herdr      # herdr config only
+#   ./install.sh --claude-md  # CLAUDE.md only
+#   ./install.sh --statusline # statusline script only
+#   ./install.sh --uninstall  # remove everything
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CLAUDE_DIR="${HOME}/.claude"
+HERDR_DIR="${HOME}/.config/herdr"
+SKILLS_DIR="${CLAUDE_DIR}/skills"
+AGENTS_DIR="${CLAUDE_DIR}/agents"
+CONTEXTS_DIR="${CLAUDE_DIR}/contexts"
+HOOKS_DIR="${CLAUDE_DIR}/hooks"
+SETTINGS_FILE="${CLAUDE_DIR}/settings.json"
+PORTABLE_SETTINGS="${SCRIPT_DIR}/settings/portable.json"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+info()  { echo -e "${BLUE}[info]${NC}  $1"; }
+ok()    { echo -e "${GREEN}[ok]${NC}    $1"; }
+warn()  { echo -e "${YELLOW}[warn]${NC}  $1"; }
+err()   { echo -e "${RED}[err]${NC}   $1"; }
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+ensure_dir() {
+  [[ -d "$1" ]] || mkdir -p "$1"
+}
+
+symlink_item() {
+  local src="$1" dst="$2" name
+  name="$(basename "$dst")"
+  if [[ -L "$dst" ]]; then
+    rm "$dst"
+  elif [[ -e "$dst" ]]; then
+    warn "${name} already exists (not a symlink). Backing up to ${dst}.bak"
+    mv "$dst" "${dst}.bak"
+  fi
+  ln -s "$src" "$dst"
+  ok "$name"
+}
+
+# ---------------------------------------------------------------------------
+# Install components
+# ---------------------------------------------------------------------------
+
+install_claude_md() {
+  info "Installing CLAUDE.md..."
+  for f in "$SCRIPT_DIR"/claude-md/*.md; do
+    [[ -f "$f" ]] || continue
+    symlink_item "$f" "$CLAUDE_DIR/$(basename "$f")"
+  done
+}
+
+install_statusline() {
+  info "Installing statusline..."
+  symlink_item "$SCRIPT_DIR/statusline/statusline-command.sh" "$CLAUDE_DIR/statusline-command.sh"
+}
+
+install_skills() {
+  info "Installing skills to ${SKILLS_DIR}/"
+  ensure_dir "$SKILLS_DIR"
+  for d in "$SCRIPT_DIR"/skills/*/; do
+    [[ -d "$d" ]] || continue
+    local name
+    name="$(basename "$d")"
+    symlink_item "$d" "$SKILLS_DIR/$name"
+  done
+}
+
+install_agents() {
+  info "Installing agents to ${AGENTS_DIR}/"
+  ensure_dir "$AGENTS_DIR"
+  for f in "$SCRIPT_DIR"/agents/*.md; do
+    [[ -f "$f" ]] || continue
+    symlink_item "$f" "$AGENTS_DIR/$(basename "$f")"
+  done
+}
+
+install_contexts() {
+  info "Installing contexts to ${CONTEXTS_DIR}/"
+  ensure_dir "$CONTEXTS_DIR"
+  for f in "$SCRIPT_DIR"/contexts/*.md; do
+    [[ -f "$f" ]] || continue
+    symlink_item "$f" "$CONTEXTS_DIR/$(basename "$f")"
+  done
+}
+
+install_herdr() {
+  info "Installing Herdr helpers..."
+  ensure_dir "${HOME}/.local/bin"
+  for f in "$SCRIPT_DIR"/herdr/*.sh; do
+    [[ -f "$f" ]] || continue
+    local name
+    name="$(basename "$f" .sh)"
+    symlink_item "$f" "${HOME}/.local/bin/herdr-${name}"
+  done
+}
+
+install_hooks() {
+  info "Installing hooks to ${HOOKS_DIR}/"
+  ensure_dir "$HOOKS_DIR"
+  for f in "$SCRIPT_DIR"/hooks/*.js "$SCRIPT_DIR"/hooks/*.sh; do
+    [[ -f "$f" ]] || continue
+    symlink_item "$f" "$HOOKS_DIR/$(basename "$f")"
+  done
+}
+
+install_settings() {
+  info "Merging portable settings into ${SETTINGS_FILE}..."
+
+  if ! command -v jq &>/dev/null; then
+    err "jq not found — cannot merge settings. Install jq and re-run."
+    return 1
+  fi
+
+  if [[ ! -f "$PORTABLE_SETTINGS" ]]; then
+    err "Portable settings not found at ${PORTABLE_SETTINGS}"
+    return 1
+  fi
+
+  if [[ ! -f "$SETTINGS_FILE" ]]; then
+    warn "settings.json not found — creating from portable settings"
+    cp "$PORTABLE_SETTINGS" "$SETTINGS_FILE"
+    ok "settings.json created"
+    return 0
+  fi
+
+  cp "$SETTINGS_FILE" "${SETTINGS_FILE}.bak"
+  info "Backed up to ${SETTINGS_FILE}.bak"
+
+  local merge_expr
+  read -r -d '' merge_expr <<'JQ' || true
+["suggest-compact", "block-stray-files", "session-end\\.js", "herdr-auto-rename-tab"] as $fps |
+def is_aifiles:
+  .hooks[0].command as $cmd |
+  ($fps | map(. as $fp | $cmd | test($fp)) | any);
+def merge_hooks($existing_hooks; $portable_hooks):
+  ($portable_hooks | keys) as $portable_events |
+  $existing_hooks |
+  reduce ($portable_events[]) as $event (
+    .;
+    (.[$event] // []) as $current |
+    ($current | map(select(is_aifiles | not))) as $preserved |
+    .[$event] = ($preserved + $portable_hooks[$event])
+  );
+. as $existing |
+($existing * $portable) |
+.hooks = merge_hooks(($existing.hooks // {}); ($portable.hooks // {}))
+JQ
+
+  local tmpfile
+  tmpfile="$(mktemp)"
+
+  if jq --slurpfile portable "$PORTABLE_SETTINGS" \
+    ". as \$existing | \$portable[0] as \$portable | ${merge_expr}" \
+    "$SETTINGS_FILE" > "$tmpfile" 2>&1; then
+    mv "$tmpfile" "$SETTINGS_FILE"
+    ok "settings.json merged"
+  else
+    cat "$tmpfile" >&2
+    rm -f "$tmpfile"
+    err "jq merge failed — settings.json unchanged. Backup at ${SETTINGS_FILE}.bak"
+    return 1
+  fi
+
+  # Spot-check
+  local sc_count
+  sc_count=$(jq '[.hooks.PreToolUse[]?.hooks[]?.command | select(test("suggest-compact"))] | length' "$SETTINGS_FILE")
+  [[ "$sc_count" -ge 1 ]] && ok "  hooks wired" \
+                          || warn "  suggest-compact hook missing"
+}
+
+# ---------------------------------------------------------------------------
+# Uninstall
+# ---------------------------------------------------------------------------
+
+uninstall() {
+  info "Uninstalling agents.files..."
+
+  # CLAUDE.md
+  for f in "$SCRIPT_DIR"/claude-md/*.md; do
+    [[ -f "$f" ]] || continue
+    local target="$CLAUDE_DIR/$(basename "$f")"
+    if [[ -L "$target" ]]; then
+      rm "$target"
+      ok "Removed $(basename "$f")"
+    fi
+  done
+
+  # Statusline
+  local sl_target="$CLAUDE_DIR/statusline-command.sh"
+  if [[ -L "$sl_target" ]]; then
+    rm "$sl_target"
+    ok "Removed statusline-command.sh"
+  fi
+
+  # Skills
+  for d in "$SCRIPT_DIR"/skills/*/; do
+    [[ -d "$d" ]] || continue
+    local name target
+    name="$(basename "$d")"
+    target="$SKILLS_DIR/$name"
+    if [[ -L "$target" ]]; then
+      rm "$target"
+      ok "Removed skill: $name"
+    fi
+  done
+
+  # Agents
+  for f in "$SCRIPT_DIR"/agents/*.md; do
+    [[ -f "$f" ]] || continue
+    local target="$AGENTS_DIR/$(basename "$f")"
+    if [[ -L "$target" ]]; then
+      rm "$target"
+      ok "Removed agent: $(basename "$f")"
+    fi
+  done
+
+  # Contexts
+  for f in "$SCRIPT_DIR"/contexts/*.md; do
+    [[ -f "$f" ]] || continue
+    local target="$CONTEXTS_DIR/$(basename "$f")"
+    if [[ -L "$target" ]]; then
+      rm "$target"
+      ok "Removed context: $(basename "$f")"
+    fi
+  done
+
+  # Herdr helpers
+  for f in "$SCRIPT_DIR"/herdr/*.sh; do
+    [[ -f "$f" ]] || continue
+    local name target
+    name="$(basename "$f" .sh)"
+    target="${HOME}/.local/bin/herdr-${name}"
+    if [[ -L "$target" ]]; then
+      rm "$target"
+      ok "Removed herdr helper: herdr-${name}"
+    fi
+  done
+
+  # Hooks
+  for f in "$SCRIPT_DIR"/hooks/*.js "$SCRIPT_DIR"/hooks/*.sh; do
+    [[ -f "$f" ]] || continue
+    local target="$HOOKS_DIR/$(basename "$f")"
+    if [[ -L "$target" ]]; then
+      rm "$target"
+      ok "Removed hook: $(basename "$f")"
+    fi
+  done
+
+  # Settings
+  if [[ -f "${SETTINGS_FILE}.bak" ]]; then
+    warn "settings.json was modified by install. Backup at ${SETTINGS_FILE}.bak"
+    warn "To restore: cp ${SETTINGS_FILE}.bak ${SETTINGS_FILE}"
+  fi
+
+  ok "Uninstall complete."
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+install_all() {
+  echo ""
+  echo "  agents.files installer"
+  echo "  ==================="
+  echo ""
+
+  install_claude_md
+  echo ""
+  install_statusline
+  echo ""
+  install_skills
+  echo ""
+  install_agents
+  echo ""
+  install_contexts
+  echo ""
+  install_hooks
+  echo ""
+  install_settings
+  echo ""
+  install_herdr
+  echo ""
+
+  ok "Installation complete!"
+  echo ""
+  info "Config:   CLAUDE.md, statusline-command.sh"
+  info "Skills:   /code-review, /review-tests, /summarize-post, /design-doc, /verify, /grilling, /save-analysis"
+  info "Agents:   code-reviewer, planner (in ~/.claude/agents/)"
+  info "Contexts: Read @~/.claude/contexts/review.md in prompts"
+  info "Hooks:    suggest-compact, block-stray-files, session-end, herdr-auto-rename-tab"
+  info "Settings: portable settings merged into settings.json"
+  info "Herdr:    shell helpers in ~/.local/bin/"
+  echo ""
+  info "To uninstall: $0 --uninstall"
+  echo ""
+}
+
+case "${1:-all}" in
+  --skills)     install_skills ;;
+  --agents)     install_agents ;;
+  --contexts)   install_contexts ;;
+  --hooks)      install_hooks ;;
+  --settings)   install_settings ;;
+  --herdr)      install_herdr ;;
+  --claude-md)  install_claude_md ;;
+  --statusline) install_statusline ;;
+  --uninstall)  uninstall ;;
+  all|*)        install_all ;;
+esac
