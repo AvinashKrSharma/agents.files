@@ -1,8 +1,0 @@
-{
-  "name": "agents.files",
-  "description": "Opinionated Claude Code skills: adversarial code review, test quality audit, design doc sparring, pre-PR verification, and more.",
-  "version": "1.0.0",
-  "author": {
-    "name": "Avinash Kr Sharma"
-  }
-}
