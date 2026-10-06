@@ -30,17 +30,6 @@
           }
         ]
       }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ${CLAUDE_PLUGIN_ROOT}/hooks/herdr-auto-rename-tab.sh",
-            "timeout": 5
-          }
-        ]
-      }
     ]
   }
 }

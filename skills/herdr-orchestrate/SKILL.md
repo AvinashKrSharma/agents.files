@@ -101,16 +101,6 @@ herdr agent read <name> --source recent-unwrapped --lines 120
 
 For long tasks, use `--timeout 300000` (5 min). If output is truncated, instruct the child to write to a temp file and read that.
 
-## Auto-Rename Tabs
-
-After the **first prompt** to a tab's lead agent completes, auto-rename the tab based on what the agent is working on:
-
-```bash
-~/agents.files/herdr/rename-tab.sh <agent-name> &
-```
-
-Run it in the background (`&`) so it doesn't block the orchestration flow. It reads the agent's recent output, generates a ≤12 char descriptive label (Haiku API with heuristic fallback), and renames the tab. Only call once per tab — the first prompt gives enough context.
-
 ## Handle Blocked State
 
 If prompt returns `blocked`, the child hit an interactive dialog. Read first, then decide:
