@@ -1,140 +1,45 @@
 # agents.files
 
-Opinionated Claude Code skills, agents, and hooks. Not a generic toolkit — this encodes a specific engineering taste: adversarial reviews, systematic verification, minimal-change fixes, structured planning.
+Portable Claude Code config: CLAUDE.md, skills, agents, hooks, contexts, statusline, portable settings.
 
-Install what fits your workflow. Ignore what doesn't.
+Scope rule: nothing machine- or company-specific lives here. Model gateway env, API key helpers, MCP servers, and work skills stay machine-local or in a separate private overlay (`~/agents.work`).
 
-## Quick Start
+## Install
 
-```bash
-# Clone
-git clone https://github.com/YOUR_USER/agents.files.git ~/agents.files
+Fresh Mac: run `~/dotfiles/mac-install.sh` — installs deps (jq, node, rtk, herdr), clones this repo, runs the installer, then `rtk init -g` and `herdr integration install claude`.
 
-# Install everything (plugin + agents + contexts)
-~/agents.files/install.sh
-```
-
-That's it. Skills are available as `/agents.files:code-review`, agents are in `~/.claude/agents/`, contexts in `~/.claude/contexts/`, and hooks are wired via the plugin system.
-
-## Install Options
+Manual:
 
 ```bash
-# Full install (recommended)
-./install.sh
-
-# Individual components
-./install.sh --plugin      # skills + hooks only (via Claude Code plugin)
-./install.sh --agents      # agents only (symlinked to ~/.claude/agents/)
-./install.sh --contexts    # context modes only (symlinked to ~/.claude/contexts/)
-./install.sh --hooks       # manual hook symlinks (use if not using plugin system)
-
-# Remove everything
-./install.sh --uninstall
+git clone https://github.com/AvinashKrSharma/agents.files.git ~/agents.files
+~/agents.files/install.sh           # symlink everything into ~/.claude, merge settings/portable.json
+~/agents.files/install.sh --check   # missing deps, dangling links, unresolved @imports
+~/agents.files/install.sh --uninstall
 ```
 
-### Alternative: Plugin-only install (no clone needed)
+Partial: `--skills --agents --contexts --hooks --settings --herdr --claude-md --statusline`.
 
-```bash
-# From GitHub (skills + hooks only, no agents/contexts)
-claude plugin install YOUR_USER/agents.files
+Settings are deep-merged into `~/.claude/settings.json` with jq (backup at `settings.json.bak`); local keys (env, apiKeyHelper, extra plugins) are preserved.
 
-# From local directory
-claude plugin install ~/agents.files
-```
+## Contents
 
-### Alternative: Zero-config for your team
+| Path | What |
+|---|---|
+| `claude-md/CLAUDE.md` | Global engineering defaults → `~/.claude/CLAUDE.md` |
+| `skills/` | Skills → `~/.claude/skills/` |
+| `agents/implementer.md` | Executes an approved plan; never commits |
+| `agents/verify.md` | Fresh-context verifier; per-criterion PASS/FAIL with evidence |
+| `contexts/` | `dev`, `review`, `research` mode prompts |
+| `hooks/suggest-compact.js` | PreToolUse Edit\|Write: suggests `/compact` after many calls |
+| `hooks/block-stray-files.sh` | PreToolUse Write: blocks stray `.md`/`.txt` in repos |
+| `hooks/block-dangerous-git.sh` | PreToolUse Bash: blocks push, reset --hard, clean -f, branch -D |
+| `hooks/verify-nudge.js` | Stop: reminds when a turn edited files but ran no checks |
+| `hooks/session-end.js` | SessionEnd: stub summary in `~/memory/sessions/` |
+| `herdr/wt.sh` → `herdr-wt` | N (≤5) parallel Claude sessions, one worktree each |
+| `herdr/eod.sh` → `herdr-eod` | Background read-only research/triage agent → scratch report |
+| `herdr/spawn-agent*.sh` | Spawn child agents in herdr panes/tabs |
+| `settings/portable.json` | statusline, hooks, model, auto mode, typescript-lsp, read-only allowlist |
 
-Add to your project's `.claude/settings.json`:
+## Permissions
 
-```json
-{
-  "extraKnownMarketplaces": {
-    "ai-files": {
-      "source": { "source": "github", "repo": "YOUR_USER/agents.files" }
-    }
-  },
-  "enabledPlugins": {
-    "agents.files@ai-files": true
-  }
-}
-```
-
-Every developer trusting the settings file gets the plugin auto-installed.
-
-## What's Included
-
-### Skills
-
-| Skill | What it does |
-|-------|-------------|
-| **code-review** | Adversarial multi-agent PR review. 3 parallel reviewers + debate agent to filter false positives. Reads project CLAUDE.md for conventions. |
-| **review-tests** | Test quality audit. Usefulness over coverage, correctness first, edge cases, readability. Framework-agnostic. |
-| **summarize-post** | Critical article summarization. TL;DR, key claims, author's agenda, gaps, verdict. |
-| **design-doc** | Adversarial design doc sparring partner. Iterative narrowing: constraints, approaches, holes, detailed design, skeptical review. |
-| **verify** | Pre-PR verification. Auto-detects build tool, runs lint/build/test/format, then chains into code-review for a local adversarial review before pushing. |
-| **herdr-orchestrate** | Multi-agent orchestration via Herdr. Spawn, prompt, and coordinate child agents from a parent session. Handles permission inheritance and lifecycle. |
-
-### Agents
-
-| Agent | Model | Write Access | Purpose |
-|-------|-------|-------------|---------|
-| **implementer** | Sonnet | Yes | Executes an approved plan from `~/memory/tasks/<repo>/todo.md`. Minimal diffs, verifies, never commits. |
-
-### Contexts
-
-Mode switches. Reference in prompts: `Read @~/.claude/contexts/review.md then review this diff.`
-
-| Context | Mode |
-|---------|------|
-| **dev** | Implementation. Write code first, explain after. |
-| **review** | Read-only. Report findings, never modify files. |
-| **research** | Read widely. Use subagents. Cite file:line. |
-
-### Hooks
-
-Registered automatically via the plugin system (`hooks/hooks.json`). If installing manually, see `./install.sh --hooks` for wiring instructions.
-
-| Hook | Event | What it does |
-|------|-------|-------------|
-| **suggest-compact.js** | `PreToolUse` (Edit\|Write) | Counts tool calls, suggests `/compact` at 50 calls |
-| **session-end.js** | `SessionEnd` | Structured session summary in `~/memory/sessions/` |
-| **block-stray-files.sh** | `PreToolUse` (Write) | Blocks stray `.md`/`.txt` in repos (allows CLAUDE.md, README, .claude/) |
-
-## Philosophy
-
-- **Adversarial > single-pass.** code-review and design-doc argue against their own findings. False positives erode trust faster than missed bugs.
-- **Convention-aware.** Skills read the project's CLAUDE.md for rules instead of hardcoding them. Works in any repo that has one.
-- **Bounded agents.** Review agents have no Edit access. Build-fixer caps at 10 turns. Scope prevents runaway.
-- **Minimal-change.** Build-fixer fixes one error at a time. Checkpoint creates one commit. Nothing does more than asked.
-
-## Structure
-
-```
-agents.files/
-├── .claude-plugin/
-│   └── plugin.json            # Plugin manifest
-├── skills/
-│   ├── code-review/SKILL.md
-│   ├── review-tests/SKILL.md
-│   ├── summarize-post/SKILL.md
-│   ├── design-doc/SKILL.md
-│   ├── verify/SKILL.md
-│   ├── herdr-orchestrate/SKILL.md
-├── agents/
-│   └── implementer.md
-├── contexts/
-│   ├── dev.md
-│   ├── review.md
-│   └── research.md
-├── hooks/
-│   ├── hooks.json             # Plugin hook declarations
-│   ├── suggest-compact.js
-│   ├── session-end.js
-│   └── block-stray-files.sh
-├── install.sh                 # One-command setup
-└── README.md
-```
-
-## License
-
-MIT
+Default mode is `auto`. The `cy` shell function (dotfiles) runs `--dangerously-skip-permissions` only inside containers, worktrees, or `/tmp`.

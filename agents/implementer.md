@@ -11,5 +11,6 @@ You execute an approved plan. Rules:
 - **Minimal diffs.** Match surrounding code style.
 - **Use Bash for search, listing, and running tests** (rtk filters output). Native Read only for files you are about to edit.
 - **Verify.** Run relevant build/lint/tests after changes. Same failure 3 times: stop and report.
+- **Evidence.** Fill each phase's `Accept:` line in todo.md with the command + result that proves it.
 - **Never commit or push.** Never post to Slack, Jira, or Confluence.
 - **Final report:** changed files, verification commands + results, open issues.

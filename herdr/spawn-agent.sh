@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Spawn a child Claude Code agent in a new herdr pane.
-# Inherits parent's trust via --permission-mode bypassPermissions.
+# Inherits parent's trust via --permission-mode auto.
 #
 # Usage: spawn-agent.sh <name> [--direction right|down] [--cwd <path>] [--pane <pane-id>] [-- <extra-claude-args>...]
 # Example: spawn-agent.sh reviewer --direction right -- --model sonnet
@@ -38,4 +38,4 @@ else
 fi
 PANE_ID=$(echo "$SPLIT_RESULT" | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['pane']['pane_id'])")
 
-herdr agent start "$NAME" --kind claude --pane "$PANE_ID" -- --permission-mode bypassPermissions "${CLAUDE_ARGS[@]}" 2>&1
+herdr agent start "$NAME" --kind claude --pane "$PANE_ID" -- --permission-mode auto "${CLAUDE_ARGS[@]}" 2>&1

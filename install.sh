@@ -14,6 +14,7 @@ set -euo pipefail
 #   ./install.sh --herdr      # herdr config only
 #   ./install.sh --claude-md  # CLAUDE.md only
 #   ./install.sh --statusline # statusline script only
+#   ./install.sh --check      # report missing deps, dangling links, broken @imports
 #   ./install.sh --uninstall  # remove everything
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -149,7 +150,7 @@ install_settings() {
 
   local merge_expr
   read -r -d '' merge_expr <<'JQ' || true
-["suggest-compact", "block-stray-files", "session-end\\.js", "block-dangerous-git"] as $fps |
+["suggest-compact", "block-stray-files", "session-end\\.js", "block-dangerous-git", "verify-nudge"] as $fps |
 def is_aifiles:
   .hooks[0].command as $cmd |
   ($fps | map(. as $fp | $cmd | test($fp)) | any);
@@ -187,6 +188,24 @@ JQ
   sc_count=$(jq '[.hooks.PreToolUse[]?.hooks[]?.command | select(test("suggest-compact"))] | length' "$SETTINGS_FILE")
   [[ "$sc_count" -ge 1 ]] && ok "  hooks wired" \
                           || warn "  suggest-compact hook missing"
+}
+
+# ---------------------------------------------------------------------------
+# Check
+# ---------------------------------------------------------------------------
+
+check() {
+  local bad=0 dep link imp
+  for dep in jq node rtk herdr; do
+    command -v "$dep" &>/dev/null && ok "dep: $dep" || { err "missing dep: $dep"; bad=1; }
+  done
+  while IFS= read -r link; do
+    err "dangling link: $link"; bad=1
+  done < <(find "$SKILLS_DIR" "$AGENTS_DIR" "$CONTEXTS_DIR" "$HOOKS_DIR" "$CLAUDE_DIR"/*.md -maxdepth 1 -type l ! -exec test -e {} \; -print 2>/dev/null)
+  while IFS= read -r imp; do
+    [[ -e "$CLAUDE_DIR/$imp" || -e "${imp/#\~/$HOME}" ]] || { err "unresolved import in CLAUDE.md: @$imp"; bad=1; }
+  done < <(grep -oE '^@[^ ]+' "$CLAUDE_DIR/CLAUDE.md" 2>/dev/null | sed 's/^@//')
+  [[ $bad -eq 0 ]] && ok "check clean" || return 1
 }
 
 # ---------------------------------------------------------------------------
@@ -306,10 +325,10 @@ install_all() {
   ok "Installation complete!"
   echo ""
   info "Config:   CLAUDE.md, statusline-command.sh"
-  info "Skills:   /code-review, /review-tests, /summarize-post, /design-doc, /grilling, /save-analysis"
+  info "Skills:   $(ls "$SCRIPT_DIR/skills" | wc -l | tr -d ' ') in ~/.claude/skills/"
   info "Agents:   implementer (in ~/.claude/agents/)"
   info "Contexts: Read @~/.claude/contexts/review.md in prompts"
-  info "Hooks:    suggest-compact, block-stray-files, session-end"
+  info "Hooks:    suggest-compact, block-stray-files, block-dangerous-git, session-end, verify-nudge"
   info "Settings: portable settings merged into settings.json"
   info "Herdr:    shell helpers in ~/.local/bin/"
   echo ""
@@ -326,6 +345,7 @@ case "${1:-all}" in
   --herdr)      install_herdr ;;
   --claude-md)  install_claude_md ;;
   --statusline) install_statusline ;;
+  --check)      check ;;
   --uninstall)  uninstall ;;
   all|*)        install_all ;;
 esac

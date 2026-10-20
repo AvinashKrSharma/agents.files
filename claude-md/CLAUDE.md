@@ -58,23 +58,26 @@ Quality guards:
 
 ### Verification
 - Never mark complete without proving it works.
+- Non-trivial changes: run the `verify` subagent (fresh context) before reporting done. No evidence, no done.
 - Ask: "Would a staff engineer approve this?"
 
 ### Bug Fixing
 - Just fix it. No hand-holding. Point at evidence, then resolve.
 
 ### Task Tracking
-1. Plan first → `~/memory/tasks/<repo-name>/todo.md`
+1. Plan first → `~/memory/tasks/<repo-name>/todo.md`, each phase with an `Accept:` line (evidence that proves done)
 2. Track progress, mark items complete as you go
-3. Capture lessons → `~/memory/lessons/<repo-name>.md`
+3. Capture lessons per Self-Improvement below
 
 ---
 
 ## Self-Improvement
 
-- After corrections, write the pattern to `~/memory/lessons/<repo-name>.md`.
-- If a correction reveals a durable preference, propose an update to this CLAUDE.md.
-- If a correction reveals a repeatable workflow, propose a new skill (author in `~/agents.files/skills/`, then install).
+After a correction, capture the lesson where it will be read:
+- Repo-specific → add it to that repo's CLAUDE.md (or AGENTS.md) directly. Leave uncommitted; user reviews in the diff.
+- General → append to `~/lessons/general.md`, then show a diff proposing the rule for `~/agents.files/claude-md/CLAUDE.md`. Apply only after approval.
+- Work-wide (company, not one repo) → `~/agents.work/lessons/`.
+- Repeatable workflow → propose a new skill (author in `~/agents.files/skills/`, or `~/agents.work/skills/` if work-specific, then install).
 
 ---
 
@@ -84,6 +87,9 @@ Quality guards:
 - Scratch files, analysis, findings: `~/memory/scratch/<repo-name>/`
 - Never create scratch files in repos.
 
+### Compaction
+When compacting, preserve: modified files, test/check commands and their last result, current plan path and phase.
+
 ### Herdr Orchestration
 Native subagents are the default. Use Herdr (`/agents.files:herdr-orchestrate`, e.g. `-- --agent implementer`) only when a visible, long-running, or parallel worker the user can step into is wanted.
 
@@ -91,6 +97,7 @@ Native subagents are the default. Use Herdr (`/agents.files:herdr-orchestrate`, 
 - Agents, skills, hooks, contexts, CLAUDE.md, statusline, portable settings: author only in `~/agents.files/<type>/`, then install via full `~/agents.files/install.sh` (fix any breakage it surfaces).
 - Never write directly into `~/.claude/{agents,skills,hooks,contexts}` or `~/.claude/CLAUDE.md`.
 - Stay native: machine-local env/secrets in `~/.claude/settings.json`, `settings.local.json`, plugin-installed skills, per-project `.claude/`.
+- Work-specific skills/lessons (company names, internal hosts, ticket keys): `~/agents.work/`, never agents.files.
 - Never auto-commit agents.files.
 
 @RTK.md

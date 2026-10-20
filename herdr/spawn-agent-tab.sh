@@ -35,6 +35,6 @@ TAB_RESULT=$(herdr tab create --label "$LABEL" --no-focus --cwd "$CWD" 2>&1)
 TAB_ID=$(echo "$TAB_RESULT" | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['tab']['tab_id'])")
 PANE_ID=$(echo "$TAB_RESULT" | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['root_pane']['pane_id'])")
 
-herdr agent start "$NAME" --kind claude --pane "$PANE_ID" -- --permission-mode bypassPermissions "${CLAUDE_ARGS[@]}" 2>&1
+herdr agent start "$NAME" --kind claude --pane "$PANE_ID" -- --permission-mode auto "${CLAUDE_ARGS[@]}" 2>&1
 
 echo "{\"tab_id\": \"$TAB_ID\", \"pane_id\": \"$PANE_ID\", \"agent\": \"$NAME\"}"

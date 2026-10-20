@@ -19,11 +19,15 @@ The user has asked for a **retrospective**. You are suggesting improvements to t
 - **Tool economy**: did the agent make expensive tool calls that could be streamlined? Is there any custom tooling (CLI's, MCP's) that is particularly token-inefficient? _Use when_ the agent made an expensive tool call.
 - **No-ops**: look for instructions in steering files that don't modify the agent's behavior. _Use when_ the steering files are large and unwieldy.
 - **Information access**: look for opportunities to increase the agent's access to information. Teeing dev server logs, readonly access to third-party services. _Use when_ a crucial piece of information was not available to the agent.
-- **Skills**: did the user walk the agent through a repeatable workflow by hand? Propose a new skill in `~/agents.files/skills/`. _Use when_ the same multi-step instructions were given more than once.
+- **Skills**: did the user walk the agent through a repeatable workflow by hand? Propose a new skill in `~/agents.files/skills/` (or `~/agents.work/skills/` if work-specific). _Use when_ the same multi-step instructions were given more than once.
 
 3. Present these candidates to the user, in order of severity. Be terse: one line per candidate plus the concrete file/check to change.
 
-4. Append durable lessons to `~/memory/lessons/<repo-name>.md`. Propose (don't apply) edits to steering files, checks, or skills.
+4. Route durable lessons:
+   - Repo-specific → edit that repo's CLAUDE.md/AGENTS.md directly (leave uncommitted).
+   - Work-wide (company, not one repo) → `~/agents.work/lessons/`.
+   - General → append to `~/lessons/general.md` and show a diff for `~/agents.files/claude-md/CLAUDE.md`; apply only on approval.
+   Propose (don't apply) edits to checks or skills.
 
 ## Reference
 
