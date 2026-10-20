@@ -23,6 +23,15 @@
             "command": "bash ~/.claude/hooks/block-stray-files.sh"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/block-dangerous-git.sh"
+          }
+        ]
       }
     ],
     "SessionEnd": [
@@ -36,5 +45,8 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "defaultMode": "auto"
   }
 }

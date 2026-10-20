@@ -149,7 +149,7 @@ install_settings() {
 
   local merge_expr
   read -r -d '' merge_expr <<'JQ' || true
-["suggest-compact", "block-stray-files", "session-end\\.js"] as $fps |
+["suggest-compact", "block-stray-files", "session-end\\.js", "block-dangerous-git"] as $fps |
 def is_aifiles:
   .hooks[0].command as $cmd |
   ($fps | map(. as $fp | $cmd | test($fp)) | any);
@@ -306,8 +306,8 @@ install_all() {
   ok "Installation complete!"
   echo ""
   info "Config:   CLAUDE.md, statusline-command.sh"
-  info "Skills:   /code-review, /review-tests, /summarize-post, /design-doc, /verify, /grilling, /save-analysis"
-  info "Agents:   code-reviewer, planner (in ~/.claude/agents/)"
+  info "Skills:   /code-review, /review-tests, /summarize-post, /design-doc, /grilling, /save-analysis"
+  info "Agents:   implementer (in ~/.claude/agents/)"
   info "Contexts: Read @~/.claude/contexts/review.md in prompts"
   info "Hooks:    suggest-compact, block-stray-files, session-end"
   info "Settings: portable settings merged into settings.json"

@@ -1,0 +1,1 @@
+../skills/git-guardrails-claude-code/scripts/block-dangerous-git.sh

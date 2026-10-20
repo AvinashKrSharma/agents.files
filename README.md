@@ -78,8 +78,7 @@ Every developer trusting the settings file gets the plugin auto-installed.
 
 | Agent | Model | Write Access | Purpose |
 |-------|-------|-------------|---------|
-| **code-reviewer** | Opus | No | Executes the full code-review skill methodology (3 reviewers + debate + scoring). Read-only. |
-| **planner** | Opus | No | Maps blast radius, proposes phased implementation. |
+| **implementer** | Sonnet | Yes | Executes an approved plan from `~/memory/tasks/<repo>/todo.md`. Minimal diffs, verifies, never commits. |
 
 ### Contexts
 
@@ -122,8 +121,7 @@ agents.files/
 │   ├── verify/SKILL.md
 │   ├── herdr-orchestrate/SKILL.md
 ├── agents/
-│   ├── code-reviewer.md
-│   └── planner.md
+│   └── implementer.md
 ├── contexts/
 │   ├── dev.md
 │   ├── review.md

@@ -199,6 +199,24 @@ TAB1_PANE=$(echo "$TAB1" | tail -1 | python3 -c "import json,sys; print(json.loa
 ~/agents.files/herdr/spawn-agent.sh fe-prototype --pane "$TAB1_PANE" --direction right
 ```
 
+## Implementer Worker
+
+Run an approved plan (`~/memory/tasks/<repo>/todo.md`) in a visible tab. One implementer per plan.
+
+```bash
+~/agents.files/herdr/spawn-agent-tab.sh impl-<repo> --label "impl <repo>" --cwd /path/to/repo -- --agent implementer
+herdr agent prompt impl-<repo> "Execute the plan at ~/memory/tasks/<repo>/todo.md" --wait --timeout 600000
+```
+
+If the child is still running after the timeout, re-check (don't re-prompt):
+
+```bash
+herdr agent read impl-<repo> --source recent-unwrapped --lines 60
+herdr agent wait impl-<repo> --timeout 600000   # re-wait only; never re-prompt
+```
+
+Before closing it, review `git diff` and the test output in the repo.
+
 ## Label Convention
 
 Tab labels should be short, descriptive titles inferred from the task:

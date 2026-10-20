@@ -5,193 +5,181 @@ description: "Adversarial multi-agent PR review. Runs 3 parallel reviewers (stan
 
 # code-review -- Adversarial Multi-Agent PR Review
 
-Runs three independent code reviewers in parallel, each with a different focus. Then an adversarial debate agent challenges every finding to filter out false positives, misread code, pre-existing issues, and scope creep. Finally, a scorer grades the PR across four dimensions and produces a verdict.
+Independent reviewers find issues, an adversarial debate agent tries to overturn each one, and the debate agent writes the final report and postable review.
 
-## Arguments
+## Orchestrator rules (read first)
 
-`$ARGUMENTS` may contain a PR number (e.g., `1234`). If empty, detect the current branch's open PR:
+You are a **router**, not a reviewer. Review quality must not depend on your model.
 
-```bash
-gh pr view --json number,title,state,isDraft --jq '{number, title, state, isDraft}'
-```
+- **Never read the diff or changed files yourself.** Agents read them from the work dir.
+- **Always pass `model:` explicitly on every Agent call**, exactly as listed below. Never omit it.
+- Agent prompts are short: point the agent at its section of this file and the work dir. Do not paraphrase or paste methodology.
+- `<SKILL_FILE>` = absolute path of this SKILL.md (the skill's base directory + `/SKILL.md`).
+- `<DIR>` = `/tmp/code-review-<NUMBER>`.
 
-If no open PR is found, tell the user and stop.
-
-## Architecture
-
-| Phase | Agent(s) | Model | Purpose |
-|-------|----------|-------|---------|
-| 0. Pre-flight | Orchestrator (you) | -- | Validate PR, gather context |
-| 1. Review | 3 parallel agents | Sonnet | Standards, Correctness, Testing |
-| 2. Debate | 1 sequential agent | Sonnet | Adversarially challenge all findings |
-| 3. Score | 1 sequential agent | Haiku | Compute PR quality score |
-| 4. Report | Orchestrator (you) | -- | Compile final report |
-| 5. Post | Orchestrator (you) | -- | Ask user, optionally post to PR |
+| Phase | Who | Model |
+|-------|-----|-------|
+| 0. Pre-flight | You (bash only) | -- |
+| 1. Review | Small PR: 1 agent. Otherwise: A, B, C in parallel | Small: `sonnet`. A: `haiku`, B: `sonnet`, C: `sonnet` |
+| 2. Debate + report | 1 agent (skipped if zero findings) | `sonnet` |
+| 3. Show + post | You | -- |
 
 ---
 
-## Phase 0 -- Pre-flight
+## Phase 0 -- Pre-flight (you)
 
-Gather everything the reviewers need. Do this yourself (no agent needed).
-
-1. **Resolve PR number:**
-   - If `$ARGUMENTS` has a number, use it
-   - Otherwise: `gh pr view --json number --jq '.number'`
-   - If PR is draft or closed, warn and ask if the user wants to continue
-
-2. **Fetch PR metadata:**
+1. Resolve PR number: `$ARGUMENTS` if it has one, else `gh pr view --json number --jq '.number'`. No open PR → tell the user and stop.
+2. Run exactly, from inside the repo (`gh` needs it):
    ```bash
-   gh pr view <NUMBER> --json number,title,state,isDraft,body,headRefName,baseRefName,files,commits
+   D=/tmp/code-review-<NUMBER>; rm -rf $D && mkdir -p $D \
+   && gh pr view <NUMBER> --json number,title,state,isDraft,body,headRefName,baseRefName,files,additions,deletions > $D/meta.json \
+   && gh pr diff <NUMBER> > $D/diff.patch \
+   && jq -r '"\(.title)|\(.state)|\(.isDraft)|\(.additions + .deletions)"' $D/meta.json
    ```
-
-3. **Fetch the diff:**
-   ```bash
-   gh pr diff <NUMBER>
-   ```
-
-4. **Locate CLAUDE.md / AGENTS.md** at the repo root. These contain project conventions, forbidden imports, naming rules, and patterns. If none exist, note this — the standards reviewer will work from the diff alone.
-
-5. **Build the context block:**
-   ```
-   PR: #<number> -- <title>
-   Branch: <head> -> <base>
-   Files changed: <count>
-   ```
+   Only read this one-line output. Do not cat `diff.patch` or `meta.json`.
+3. If draft or not OPEN, warn and ask whether to continue.
+4. Note the repo root (`git rev-parse --show-toplevel` from the user's cwd) as `<REPO>`. Reviewers find CLAUDE.md / AGENTS.md there.
+5. Mode: changed lines < 150 → **small**, else **full**.
 
 ---
 
-## Phase 1 -- Three Parallel Reviewers
+## Phase 1 -- Review
 
-Launch all three reviewers simultaneously using the `Agent` tool in a single message. Each agent gets the context block from Phase 0 plus its methodology below.
+Prompt template (fill in, nothing more):
 
-Every reviewer prompt must include:
-- The PR context block
-- Instructions to run `gh pr diff <NUMBER>` and read the changed files
-- The path to CLAUDE.md (if it exists)
-- Explicit instruction: "This is read-only research. Do NOT edit any files."
-- Explicit instruction: "Return findings as a list. For each: file:line, description, category, severity (Critical/High/Medium/Low), and reasoning."
+> Review PR #<NUMBER>. Read `<SKILL_FILE>` sections "Reviewer rules (all)" and "<REVIEWER SECTION>", then follow them. Work dir: `<DIR>` (diff.patch, meta.json). Repo: `<REPO>`. Write findings to `<DIR>/findings-<X>.txt`. Reply with only the number of findings.
 
-**Convention loading:** If a CLAUDE.md exists, instruct Reviewer A to read it and extract: forbidden imports, naming conventions, file patterns, testing conventions, and any other machine-readable rules. These become the "project convention checklist" for that review. If no CLAUDE.md exists, Reviewer A focuses on general best practices only.
+- **small**: one agent, `model: "sonnet"`, sections "Reviewer A", "Reviewer B", "Reviewer C" (all three lenses), X=`all`.
+- **full**: three agents in one message: A (`haiku`, X=`A`), B (`sonnet`, X=`B`), C (`sonnet`, X=`C`).
+
+If every reviewer reports 0 findings, skip Phase 2. Print `## code-review: PR #<NUMBER> -- <TITLE>` + `**Score: 10/10** | **Verdict**: Ship it`, use postable body `### TL;DR\nLGTM`, go to Phase 3.
+
+### Reviewer rules (all)
+
+- Read-only on the repo. The only file you write is your findings file.
+- Read `diff.patch` first; read surrounding code in `<REPO>` only to verify a specific concern.
+- Only flag issues this PR introduces or materially worsens.
+- Max 10 findings, highest severity first. No prose, no summary.
+- One finding per line, exactly:
+  `SEVERITY | CATEGORY | file:line | claim | evidence`
+  - SEVERITY: `Critical` / `High` / `Medium` / `Low`
+  - CATEGORY: `correctness` / `architecture` / `tests` / `conventions`
+  - evidence: the concrete code fact that proves the claim (≤ 1 sentence)
+- Zero findings → write an empty file.
 
 ### Reviewer A -- Standards & History
 
-Focus areas:
-- **Project convention compliance**: Check the diff against every rule in CLAUDE.md. Look for: forbidden imports, naming convention violations, file naming patterns, required patterns (e.g., specific test setup, specific component patterns). Only flag rules actually violated by the changes — not pre-existing issues.
-- **Shallow bug scan**: Read only the changed lines. Look for logic errors, off-by-one, null dereference, missing awaits.
-- **Git history**: Run `git log --oneline -10 -- <file>` for each changed file. Look for recent reverts, known issues, patterns that conflict with this PR's approach.
+- **Project conventions**: if `<REPO>/CLAUDE.md` or `AGENTS.md` exists, extract its machine-checkable rules (forbidden imports, naming, file patterns, test conventions) and check the diff against them. Otherwise general best practices only.
+- **Shallow bug scan**: changed lines only. Logic errors, off-by-one, null dereference, missing awaits.
+- **Git history**: `git -C <REPO> log --oneline -10 -- <file>` per changed file. Recent reverts or patterns that conflict with this PR.
 
 ### Reviewer B -- Correctness & Architecture
 
-Focus areas:
-- **Logic correctness**: Read each changed function/component. Trace control flow. Are conditions ordered correctly? Are all branches reachable? Edge-case inputs (undefined, null, empty string, 0, false)?
-- **Security**: Data exposure, injection risks, client-side assumptions that should be server-enforced. Only flag real risks, not theoretical ones.
-- **Breaking changes**: Are interface changes backwards compatible? Search for consumers of changed exports. Are there call sites that need updating but weren't?
-
-Important: verify claims by reading the actual code. If you think a consumer is missing an update, check what data that consumer operates on before calling it a bug.
+- **Logic**: trace control flow of each changed function. Condition order, reachable branches, edge inputs (undefined, null, empty, 0, false).
+- **Security**: data exposure, injection, client-side checks that must be server-enforced. Real risks only.
+- **Breaking changes**: search `<REPO>` for consumers of changed exports. Call sites that needed updating but weren't. Check what data a consumer actually uses before calling it broken.
 
 ### Reviewer C -- Tests, Types & Error Handling
 
-Focus areas:
-- **Test coverage quality**: For each new code path, is there a test? Are test descriptions accurate? Do tests assert the right thing (not just "something renders")?
-- **Silent failures**: For every function that receives user data or optional fields, trace what happens with undefined/null. Explicit handling vs implicit behavior?
-- **Type design**: Are new interfaces designed to prevent invalid states? Is an optional prop intentionally optional (backwards compat) or accidentally so (footgun)?
+- **Tests**: each new code path tested? Descriptions accurate? Assertions specific (not just "renders")?
+- **Silent failures**: for user data / optional fields, trace undefined/null. Explicit handling or relying on implicit behavior?
+- **Types**: do new interfaces prevent invalid states? Optional props intentional (back-compat) or footguns?
 
 ---
 
-## Phase 2 -- Adversarial Debate
+## Phase 2 -- Debate + Report
 
-Launch a single agent after all three reviewers complete. Pass it the full findings from all three.
+One agent, `model: "opus"`, prompt:
 
-The debate agent's job is to try to OVERTURN every finding. It must read the actual diff and files itself — not just trust the reviewers' descriptions.
+> Debate PR #<NUMBER>. Read `<SKILL_FILE>` section "Debate agent" and follow it. Work dir: `<DIR>`. Repo: `<REPO>`. Reply with only: `should_fix=<yes|no>`.
 
-For each finding, the debate agent asks:
-1. **Pre-existing?** Did this PR introduce the issue, or was it already there? If pre-existing and the PR doesn't make it worse, OVERTURN.
-2. **Misread code?** Did the reviewer correctly read what the code does? Check the actual lines. If the reviewer was wrong about the behavior, OVERTURN.
-3. **False mechanism?** Did the reviewer fabricate a technical mechanism to justify severity? (e.g., claiming a race condition that can't happen). If the technical claim is wrong, OVERTURN.
-4. **Scope creep?** Is this an API redesign suggestion, a refactoring proposal, or a "nice to have" on a focused PR? If yes, OVERTURN.
-5. **Convention over-applied?** Did the reviewer mechanically apply a rule without checking whether it applies in this context? If yes, OVERTURN.
-6. **Domain assumption failure?** Did the reviewer assume something about the business domain without verifying? If yes, OVERTURN.
+### Debate agent
 
-Verdicts:
-- **UPHELD**: Survives all challenges. Real, actionable issue.
-- **WEAKENED**: Has some merit but severity was overstated or mechanism was wrong.
-- **OVERTURNED**: False positive. Should not appear in the final report as an issue.
+Inputs: `<DIR>/findings-*.txt`, `diff.patch`, `meta.json`, code in `<REPO>`. Read-only on the repo; write only `<DIR>/report.md` and `<DIR>/postable.md`.
 
-The debate agent must also look for issues ALL THREE reviewers missed. Read the diff with fresh eyes.
+**1. Challenge every finding.** Read the actual code yourself; do not trust the reviewer. OVERTURN if any holds:
+1. Pre-existing and not made worse by this PR.
+2. Misread code: actual behavior differs from the claim.
+3. False mechanism: the technical justification can't happen.
+4. Scope creep: redesign / refactor / nice-to-have on a focused PR.
+5. Convention over-applied: rule doesn't apply in this context.
+6. Domain assumption not verified.
 
----
+Verdicts: **UPHELD** (real, actionable), **WEAKENED** (merit, but lower severity — assign the corrected severity), **OVERTURNED** (drop). Merge duplicates across reviewers.
 
-## Phase 3 -- PR Scorer
+**2. Find what reviewers missed.** Read the diff with fresh eyes. Add any real issues (same format, verdict UPHELD).
 
-Launch a Haiku agent after the debate completes. Pass it:
-- The list of UPHELD and WEAKENED findings (with severity)
-- The PR metadata (files changed, size)
-- The number of OVERTURNED findings (more overturns = cleaner PR)
+**3. Score** (surviving findings only, using final severity). Each dimension starts at 10 and deducts per finding in its category: Critical −2, High −1, Medium −0.5, Low 0. Floor at 0.
+- Overall = Correctness×0.35 + Architecture×0.25 + Tests×0.20 + Conventions×0.20, one decimal.
+- Verdict: ≥9 Ship it · 7–8.9 Minor notes · 5–6.9 Address before merge · <5 Needs rework.
 
-Four dimension scores (0-10 each):
-
-| Dimension | What it measures | Scoring guide |
-|-----------|-----------------|---------------|
-| **Correctness** | Bugs, logic errors, edge case gaps | 10 = no issues; -2 per Critical, -1 per High, -0.5 per Medium |
-| **Test Coverage** | New code paths tested, assertion quality | 10 = comprehensive; -1 per untested path, -0.5 per weak assertion |
-| **Conventions** | Project convention compliance | 10 = fully compliant; -1 per real violation |
-| **Architecture** | Breaking changes, consumer impact, type safety | 10 = safe; -2 per breaking change, -1 per missed consumer |
-
-**Overall** = weighted average: Correctness 35%, Architecture 25%, Test Coverage 20%, Conventions 20%
-
-Verdicts:
-- **9-10**: Ship it
-- **7-8**: Minor notes, merge with awareness
-- **5-6**: Address issues before merge
-- **< 5**: Needs rework
-
----
-
-## Phase 4 -- Report
-
-Compile the final report yourself.
+**4. Write `report.md`** (for the user only, never posted). No overturned findings, no count of them. One line per issue + one line of reasoning. No restating the diff, no preamble.
 
 ```markdown
-## code-review: PR #<NUMBER>
+## code-review: PR #<NUMBER> -- <TITLE>
 
-**<TITLE>**
+**Score: X/10** (Correctness X · Architecture X · Tests X · Conventions X) | **Verdict**: <verdict>
 
-**Verdict**: <Merge / Minor notes / Address before merge / Needs rework>
-
----
-
-### Issues to Address (N found)
-
+### Issues (N)
 1. **[Critical]** Description -- `file:line`
-   > Reasoning from debate
+   > One-line reasoning
+2. **[High|WEAKENED→Medium]** Description -- `file:line`
+   > One-line reasoning
 
-2. **[High]** Description -- `file:line`
-   > Reasoning
-
-### Informational (not blocking)
+### Informational
 - Description -- `file:line`
 ```
 
-If the score is 9-10 with zero upheld issues:
+Zero surviving issues → header + score line only.
+
+**5. Write `postable.md`**, posted as-is by a human reviewer. No scores, no UPHELD/WEAKENED labels, no mention of reviewers/debate/agents. About half the length of report.md. Direct, neutral, no filler. Omit empty sections; zero issues → TL;DR `LGTM` only.
+- **Should fix**: UPHELD Critical/High
+- **Good to have**: Medium, plus anything WEAKENED
+- **Nit**: style, naming, cosmetic
 
 ```markdown
-## code-review: PR #<NUMBER>
+### TL;DR
+<1-2 lines: overall take + must-address item, or "LGTM">
 
-**Score: X/10** | **Verdict: Approved**
+#### Should fix
+- `file:line` — problem → fix
+
+#### Good to have
+- `file:line` — problem → fix
+
+#### Nit
+- `file:line` — problem → fix
 ```
+
+Reply `should_fix=yes` if Should fix is non-empty, else `should_fix=no`.
 
 ---
 
-## Phase 5 -- Post to PR
+## Phase 3 -- Show + Post (you)
 
-After presenting the report, ask the user:
+1. Read `<DIR>/report.md` and `<DIR>/postable.md`. Output report.md verbatim, then:
+   ```markdown
+   ---
+   **Preview -- review body for PR #<NUMBER>:**
 
-> "Post this review as a comment on PR #\<NUMBER\>? (yes/no)"
+   <postable.md verbatim>
+   ---
+   ```
+2. Ask with `AskUserQuestion` (single-select, header `Post review`). Recommended option first with "(Recommended)": `should_fix=yes` → **Post & request changes**, else **Post & approve**.
 
-If yes, post the full report as a GitHub PR comment:
+   | Option | Description | Preview |
+   |--------|-------------|---------|
+   | Post as comment | Neutral review comment, doesn't block or approve | `💬 <you> reviewed` + body |
+   | Post & request changes | Blocks merge until re-review | `🔴 <you> requested changes` + body |
+   | Post & approve | Approves the PR with these notes | `✅ <you> approved these changes` + body |
+   | Don't post | Stop; nothing is sent | `Nothing will be posted.` |
 
-```bash
-gh pr comment <NUMBER> --body "<full report markdown>"
-```
-
-If no, stop.
+   Each posting option's `preview` = header line, blank line, full postable body. The header line is preview-only; never post it.
+3. Run the chosen command:
+   - Post as comment: `gh pr review <NUMBER> --comment --body-file <DIR>/postable.md`
+   - Post & request changes: `gh pr review <NUMBER> --request-changes --body-file <DIR>/postable.md`
+   - Post & approve: `gh pr review <NUMBER> --approve --body-file <DIR>/postable.md`
+   - Don't post: stop.
+4. "Other" with an edit request → edit `postable.md`, re-show the preview, ask again. Otherwise never change the body.
+5. If `gh` rejects approve/request-changes (e.g., your own PR), say so and re-ask with only "Post as comment" and "Don't post".
+6. After posting, print `gh api repos/<owner>/<repo>/pulls/<NUMBER>/reviews --jq '.[-1].html_url'`, then `rm -rf <DIR>`.
