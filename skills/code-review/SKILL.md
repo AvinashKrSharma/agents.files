@@ -15,31 +15,53 @@ You are a **router**, not a reviewer. Review quality must not depend on your mod
 - **Always pass `model:` explicitly on every Agent call**, exactly as listed below. Never omit it.
 - Agent prompts are short: point the agent at its section of this file and the work dir. Do not paraphrase or paste methodology.
 - `<SKILL_FILE>` = absolute path of this SKILL.md (the skill's base directory + `/SKILL.md`).
-- `<DIR>` = `/tmp/code-review-<NUMBER>`.
+- `<DIR>` = `/tmp/code-review-<NUMBER>` (scratch, deleted at the end).
+- `<STATE>` = `~/memory/scratch/<REPO_NAME>/code-review/pr-<NUMBER>.sha` (last reviewed head SHA; kept).
+- Sessions usually start in `~/git`, not inside the repo. Never rely on cwd: every `gh` call takes `-R <OWNER>/<REPO_NAME>`, every `git` call takes `-C <REPO>`. **Never clone.**
+- In a worktree session, the worktree guard rejects `&&` chains and `$()`: run each command below as its own Bash call.
 
 | Phase | Who | Model |
 |-------|-----|-------|
 | 0. Pre-flight | You (bash only) | -- |
 | 1. Review | Small PR: 1 agent. Otherwise: A, B, C in parallel | Small: `sonnet`. A: `haiku`, B: `sonnet`, C: `sonnet` |
-| 2. Debate + report | 1 agent (skipped if zero findings) | `sonnet` |
+| 2. Debate + report | 1 agent (skipped if zero findings on a first review) | `opus` |
 | 3. Show + post | You | -- |
 
 ---
 
 ## Phase 0 -- Pre-flight (you)
 
-1. Resolve PR number: `$ARGUMENTS` if it has one, else `gh pr view --json number --jq '.number'`. No open PR → tell the user and stop.
-2. Run exactly, from inside the repo (`gh` needs it):
+1. **Resolve the PR** from `$ARGUMENTS`:
+   - URL `https://github.com/<OWNER>/<REPO_NAME>/pull/<NUMBER>` → parse all three.
+   - `<OWNER>/<REPO_NAME>#<NUMBER>` → parse.
+   - Bare number or nothing → only if cwd is inside a repo: `gh repo view --json nameWithOwner` (+ `gh pr view --json number` if no number). Otherwise ask for the PR URL and stop.
+   - `--full` in `$ARGUMENTS` → force a full review (skip step 5).
+2. `<REPO>` = `~/git/<REPO_NAME>`. Missing → tell the user and stop (never clone). Reviewers find CLAUDE.md / AGENTS.md there.
+3. Run exactly:
    ```bash
    D=/tmp/code-review-<NUMBER>; rm -rf $D && mkdir -p $D \
-   && gh pr view <NUMBER> --json number,title,state,isDraft,body,headRefName,baseRefName,files,additions,deletions > $D/meta.json \
-   && gh pr diff <NUMBER> > $D/diff.patch \
-   && jq -r '"\(.title)|\(.state)|\(.isDraft)|\(.additions + .deletions)"' $D/meta.json
+   && gh pr view <NUMBER> -R <OWNER>/<REPO_NAME> --json number,title,state,isDraft,body,headRefName,headRefOid,baseRefName,files,additions,deletions > $D/meta.json \
+   && gh pr diff <NUMBER> -R <OWNER>/<REPO_NAME> > $D/diff.patch \
+   && git -C <REPO> fetch -q origin pull/<NUMBER>/head \
+   && jq -r '"\(.title)|\(.state)|\(.isDraft)|\(.additions + .deletions)|\(.headRefOid)"' $D/meta.json
    ```
-   Only read this one-line output. Do not cat `diff.patch` or `meta.json`.
-3. If draft or not OPEN, warn and ask whether to continue.
-4. Note the repo root (`git rev-parse --show-toplevel` from the user's cwd) as `<REPO>`. Reviewers find CLAUDE.md / AGENTS.md there.
-5. Mode: changed lines < 150 → **small**, else **full**.
+   Only read this one-line output; the last field is `<HEAD_SHA>`. Do not cat `diff.patch` or `meta.json`.
+   `<REPO>`'s working tree may be on another branch: reviewers read PR code with `git -C <REPO> show <HEAD_SHA>:<path>`, not from disk.
+4. If draft or not OPEN, warn and ask whether to continue.
+5. **Re-review detection.** `<PREV>` = contents of `<STATE>` if it exists, else the commit of your last posted review:
+   `gh api repos/<OWNER>/<REPO_NAME>/pulls/<NUMBER>/reviews --jq "[.[] | select(.user.login == \"$(gh api user --jq .login)\")] | last | .commit_id // empty"`.
+   - No `<PREV>` → **first review**.
+   - `<PREV>` = `<HEAD_SHA>` → tell the user nothing was pushed since the last review (suggest `--full`) and stop.
+   - Otherwise → **re-review**. Run:
+     ```bash
+     mv $D/diff.patch $D/full.patch \
+     && gh api repos/<OWNER>/<REPO_NAME>/pulls/<NUMBER>/comments > $D/prior-comments.json \
+     && gh api repos/<OWNER>/<REPO_NAME>/pulls/<NUMBER>/reviews --jq '[.[] | select(.body != "") | {user: .user.login, state, commit_id, body}]' > $D/prior-reviews.json
+     ```
+     Then, if `git -C <REPO> merge-base --is-ancestor <PREV> <HEAD_SHA>` succeeds:
+     `git -C <REPO> log -p --first-parent --no-merges --reverse <PREV>..<HEAD_SHA> > $D/diff.patch` (the author's commits since the last review; merges from the base branch excluded).
+     If it fails (force-push/rebase), `cp $D/full.patch $D/diff.patch` and tell the user the history was rewritten, so the whole PR is being re-reviewed.
+6. Mode: changed lines in `diff.patch` < 150 → **small**, else **full**.
 
 ---
 
@@ -47,17 +69,19 @@ You are a **router**, not a reviewer. Review quality must not depend on your mod
 
 Prompt template (fill in, nothing more):
 
-> Review PR #<NUMBER>. Read `<SKILL_FILE>` sections "Reviewer rules (all)" and "<REVIEWER SECTION>", then follow them. Work dir: `<DIR>` (diff.patch, meta.json). Repo: `<REPO>`. Write findings to `<DIR>/findings-<X>.txt`. Reply with only the number of findings.
+> Review PR #<NUMBER>. Read `<SKILL_FILE>` sections "Reviewer rules (all)" and "<REVIEWER SECTION>", then follow them. Work dir: `<DIR>` (diff.patch, meta.json). Repo: `<REPO>`. PR head: `<HEAD_SHA>`. Write findings to `<DIR>/findings-<X>.txt`. Reply with only the number of findings.
 
 - **small**: one agent, `model: "sonnet"`, sections "Reviewer A", "Reviewer B", "Reviewer C" (all three lenses), X=`all`.
 - **full**: three agents in one message: A (`haiku`, X=`A`), B (`sonnet`, X=`B`), C (`sonnet`, X=`C`).
 
-If every reviewer reports 0 findings, skip Phase 2. Print `## code-review: PR #<NUMBER> -- <TITLE>` + `**Score: 10/10** | **Verdict**: Ship it`, use postable body `### TL;DR\nLGTM`, go to Phase 3.
+Re-review: append to the prompt: `This is a re-review: diff.patch holds only the changes since the last review; full.patch is the whole PR. Flag only issues in diff.patch.`
+
+If every reviewer reports 0 findings **and** this is a first review, skip Phase 2. Print `## code-review: PR #<NUMBER> -- <TITLE>` + `**Score: 10/10** | **Verdict**: Ship it`, use postable body `### TL;DR\nLGTM`, go to Phase 3.
 
 ### Reviewer rules (all)
 
 - Read-only on the repo. The only file you write is your findings file.
-- Read `diff.patch` first; read surrounding code in `<REPO>` only to verify a specific concern.
+- Read `diff.patch` first; read surrounding code only to verify a specific concern, at the PR head: `git -C <REPO> show <HEAD_SHA>:<path>` (the working tree may be on another branch).
 - Only flag issues this PR introduces or materially worsens.
 - Max 10 findings, highest severity first. No prose, no summary.
 - One finding per line, exactly:
@@ -84,6 +108,7 @@ If every reviewer reports 0 findings, skip Phase 2. Print `## code-review: PR #<
 - **Tests**: each new code path tested? Descriptions accurate? Assertions specific (not just "renders")?
 - **Silent failures**: for user data / optional fields, trace undefined/null. Explicit handling or relying on implicit behavior?
 - **Types**: do new interfaces prevent invalid states? Optional props intentional (back-compat) or footguns?
+- **Test quality**: if the diff adds or changes test files, also read `~/.claude/skills/review-tests/SKILL.md` Step 3 and apply it to those tests. Tests that pass when the code under test is deleted are Should fix.
 
 ---
 
@@ -91,11 +116,11 @@ If every reviewer reports 0 findings, skip Phase 2. Print `## code-review: PR #<
 
 One agent, `model: "opus"`, prompt:
 
-> Debate PR #<NUMBER>. Read `<SKILL_FILE>` section "Debate agent" and follow it. Work dir: `<DIR>`. Repo: `<REPO>`. Reply with only: `should_fix=<yes|no>`.
+> Debate PR #<NUMBER>. Read `<SKILL_FILE>` section "Debate agent" and follow it. Work dir: `<DIR>`. Repo: `<REPO>`. PR head: `<HEAD_SHA>`. <Re-review only: `Re-review of <PREV>..<HEAD_SHA>.`> Reply with only: `should_fix=<yes|no>`.
 
 ### Debate agent
 
-Inputs: `<DIR>/findings-*.txt`, `diff.patch`, `meta.json`, code in `<REPO>`. Read-only on the repo; write only `<DIR>/report.md` and `<DIR>/postable.md`.
+Inputs: `<DIR>/findings-*.txt`, `diff.patch`, `meta.json`, code at `git -C <REPO> show <HEAD_SHA>:<path>`. Re-review also has `full.patch`, `prior-comments.json`, `prior-reviews.json`. Read-only on the repo; write only `<DIR>/report.md` and `<DIR>/postable.md`.
 
 **1. Challenge every finding.** Read the actual code yourself; do not trust the reviewer. OVERTURN if any holds:
 1. Pre-existing and not made worse by this PR.
@@ -106,6 +131,11 @@ Inputs: `<DIR>/findings-*.txt`, `diff.patch`, `meta.json`, code in `<REPO>`. Rea
 6. Domain assumption not verified.
 
 Verdicts: **UPHELD** (real, actionable), **WEAKENED** (merit, but lower severity — assign the corrected severity), **OVERTURNED** (drop). Merge duplicates across reviewers.
+
+**1b. Re-review only: check prior comments.** From `prior-comments.json` and `prior-reviews.json`, take every point raised by the PR's reviewers (not the author), including review-body bullets. Check each against the code at `<HEAD_SHA>` and the author's replies in the thread:
+- **Addressed**: the code now resolves it.
+- **Disputed**: not changed, but the author replied with reasoning. Judge whether the reasoning holds; if it does, treat as addressed.
+- **Open**: not changed and no convincing reply.
 
 **2. Find what reviewers missed.** Read the diff with fresh eyes. Add any real issues (same format, verdict UPHELD).
 
@@ -132,6 +162,14 @@ Verdicts: **UPHELD** (real, actionable), **WEAKENED** (merit, but lower severity
 
 Zero surviving issues → header + score line only.
 
+Re-review: title line becomes `## code-review (re-review <PREV:7>..<HEAD_SHA:7>): PR #<NUMBER> -- <TITLE>`, and the score covers only the new changes. Add before Issues:
+
+```markdown
+### Previous comments (X of Y addressed)
+- **Open** `file:line` — original point → what's still missing
+- **Disputed** `file:line` — original point → author's reasoning, and whether it holds
+```
+
 **5. Write `postable.md`**, posted as-is by a human reviewer. No scores, no UPHELD/WEAKENED labels, no mention of reviewers/debate/agents. About half the length of report.md. Direct, neutral, no filler. Omit empty sections; zero issues → TL;DR `LGTM` only.
 - **Should fix**: UPHELD Critical/High
 - **Good to have**: Medium, plus anything WEAKENED
@@ -151,7 +189,9 @@ Zero surviving issues → header + score line only.
 - `file:line` — problem → fix
 ```
 
-Reply `should_fix=yes` if Should fix is non-empty, else `should_fix=no`.
+Re-review: start with `#### Previous comments` listing only Open items (plus Disputed ones whose reasoning doesn't hold), one line each. All addressed → one line: `All previous comments addressed.` Open items count as Should fix in the TL;DR.
+
+Reply `should_fix=yes` if Should fix is non-empty or any previous comment is Open, else `should_fix=no`.
 
 ---
 
@@ -165,7 +205,7 @@ Reply `should_fix=yes` if Should fix is non-empty, else `should_fix=no`.
    <postable.md verbatim>
    ---
    ```
-2. Ask with `AskUserQuestion` (single-select, header `Post review`). Recommended option first with "(Recommended)": `should_fix=yes` → **Post & request changes**, else **Post & approve**.
+2. Ask with `AskUserQuestion` (single-select, header `Post review`). **Post as comment** is always first and marked "(Recommended)"; the other options follow in table order. Never recommend approve or request changes.
 
    | Option | Description | Preview |
    |--------|-------------|---------|
@@ -176,10 +216,11 @@ Reply `should_fix=yes` if Should fix is non-empty, else `should_fix=no`.
 
    Each posting option's `preview` = header line, blank line, full postable body. The header line is preview-only; never post it.
 3. Run the chosen command:
-   - Post as comment: `gh pr review <NUMBER> --comment --body-file <DIR>/postable.md`
-   - Post & request changes: `gh pr review <NUMBER> --request-changes --body-file <DIR>/postable.md`
-   - Post & approve: `gh pr review <NUMBER> --approve --body-file <DIR>/postable.md`
-   - Don't post: stop.
+   - Post as comment: `gh pr review <NUMBER> -R <OWNER>/<REPO_NAME> --comment --body-file <DIR>/postable.md`
+   - Post & request changes: `gh pr review <NUMBER> -R <OWNER>/<REPO_NAME> --request-changes --body-file <DIR>/postable.md`
+   - Post & approve: `gh pr review <NUMBER> -R <OWNER>/<REPO_NAME> --approve --body-file <DIR>/postable.md`
+   - Don't post: go to step 7.
 4. "Other" with an edit request → edit `postable.md`, re-show the preview, ask again. Otherwise never change the body.
 5. If `gh` rejects approve/request-changes (e.g., your own PR), say so and re-ask with only "Post as comment" and "Don't post".
-6. After posting, print `gh api repos/<owner>/<repo>/pulls/<NUMBER>/reviews --jq '.[-1].html_url'`, then `rm -rf <DIR>`.
+6. After posting, print `gh api repos/<OWNER>/<REPO_NAME>/pulls/<NUMBER>/reviews --jq '.[-1].html_url'`.
+7. Always (posted or not): `mkdir -p "$(dirname <STATE>)" && echo <HEAD_SHA> > <STATE>`, then `rm -rf <DIR>`.
