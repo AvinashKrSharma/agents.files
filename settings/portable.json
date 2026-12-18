@@ -55,6 +55,17 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/fresh-session-gate.js"
+          }
+        ]
+      }
     ]
   },
   "permissions": {
@@ -79,7 +90,8 @@
       "Bash(gh api repos/:*)",
       "Bash(gh api user:*)",
       "Write(~/memory/**)",
-      "Edit(~/memory/**)"
+      "Edit(~/memory/**)",
+      "Bash(herdr-handoff-split:*)"
     ]
   },
   "model": "opus",

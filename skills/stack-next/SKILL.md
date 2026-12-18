@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 One ticket per run, then **stop**. Integration mode (default): WIP commit on one integration branch, no push or PR; `/stack-split` cuts PRs later. `per-pr` mode: one PR per run, stop for review.
 
+**Fresh session per run.** `stack.md`, the ticket, and the effort's `spec.md` / `reuse-map.md` / `decisions.md` are the whole context. If this conversation already holds other work (planning, an earlier ticket), don't start. Hand off the same command with `herdr-handoff-split` (see step 6).
+
 Input: path to a `stack.md` (default: the only `~/memory/tasks/<repo>/*/stack.md` for the current repo; if several, ask which).
 
 ## stack.md format
@@ -68,4 +70,7 @@ Integration mode: dispatch a fresh `implementer` subagent (sonnet) with the tick
 ### 6. Record + stop
 - integration: `status: built`. No push, no PR. Report ≤5 bullets: commit, what it delivers, gates + browser result, open issues. When all rows are `built`, say so and suggest `/stack-split`.
 - per-pr: `pr: #N`, `status: pr-open`. Report ≤5 bullets: PR URL, what it delivers, gates result, open issues.
-- Then **stop**. Do not start the next ticket.
+- Update `<effort>/handoff.md`: the row just finished, open issues the next row must know about, and the next command.
+- Then **stop**. Never start the next ticket in this session.
+- **Auto-chain (integration mode only)**: if the row is `built`, every gate passed, and nothing needs the user, run `herdr-handoff-split "/stack-next <stack.md path>" --cwd <repo> --replace`. The next ticket starts in a fresh split.
+- **Don't chain** when: per-pr mode (a PR waits for review), a gate failed or was skipped, an open issue needs a decision, or all rows are `built`. In that last case suggest `/stack-split` but don't launch it, since it pushes and opens PRs. In each of these cases, report and stop. If `herdr-handoff-split` exits 2 (not inside Herdr), tell the user to `/clear` and run the next command.

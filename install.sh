@@ -334,7 +334,7 @@ install_all() {
   info "Skills:   $(ls "$SCRIPT_DIR/skills" | wc -l | tr -d ' ') in ~/.claude/skills/"
   info "Agents:   implementer (in ~/.claude/agents/)"
   info "Contexts: Read @~/.claude/contexts/review.md in prompts"
-  info "Hooks:    suggest-compact, block-dangerous-git, session-end, verify-nudge"
+  info "Hooks:    suggest-compact, block-dangerous-git, session-end, verify-nudge, fresh-session-gate"
   info "Settings: portable settings merged into settings.json"
   info "Herdr:    shell helpers in ~/.local/bin/"
   echo ""

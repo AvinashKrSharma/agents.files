@@ -58,6 +58,7 @@ Quality guards:
 
 ### Verification
 - Never mark complete without proving it works.
+- UI changes: browser check against real data, not just tests/build.
 - Non-trivial changes: run the `verify` subagent (fresh context) before reporting done. No evidence, no done.
 - Run a fix command once and confirm its artifact before putting it in docs, warnings or lessons.
 - Ask: "Would a staff engineer approve this?"

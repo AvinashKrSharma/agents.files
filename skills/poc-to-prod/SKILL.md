@@ -14,11 +14,19 @@ The POC is a reference; how closely to match it is decided in the grill (step 3)
 
 Effort dir: `~/memory/tasks/<repo>/<effort-slug>/` (slug = short kebab name you propose; confirm once). All artifacts go there, never in the repo.
 
+## Session boundaries (mandatory)
+Keep the main session's context small. Any phase that can run from files on disk runs in a **fresh session**, not this one.
+- **Hard boundaries**: after step 3 (grill), after step 4 (spec), after step 6 (stack.md). Never continue past one in the same session, even if the user says "continue". Hand off instead.
+- **Hand-off procedure**: (1) make sure the phase's artifact is complete on disk; (2) overwrite `<effort>/handoff.md` with: the step just finished, the exact next command, artifact paths to read (reference them, don't copy their content), open questions, and anything decided that isn't in an artifact yet; (3) run `herdr-handoff-split "<next command>" --cwd <target repo> --replace`, which opens a fresh Claude session in a right split, runs the next command there, and closes this pane after 5s; (4) stop. If it exits 2 (not inside Herdr), tell the user to `/clear` and run the next command instead.
+- **Fresh-session entry**: read `<effort>/handoff.md` first, then only the artifacts it lists. Never depend on earlier conversation. If something you need isn't on disk, the hand-off was incomplete: ask the user, and fix the artifact.
+- **Inside a session**: give subagents paths, not pasted content. Keep only their conclusions.
+- **Enforced** by the `fresh-session-gate` hook: `/poc-to-prod`, `/poc-sync` and `/stack-*` are blocked in any session that already ran tools. The fresh session from `herdr-handoff-split` passes it.
+
 ## 0. Preflight
 - Target repo = current working dir. It must have `docs/agents/issue-tracker.md`. If it's missing, tell the user to run `/setup-engineering-skills` (pick the tracker; keep the config git-excluded in shared repos) and stop.
 - Read the repo's AGENTS.md/CLAUDE.md, plus the docs it says to read for tests, APIs and new packages.
 - Get the POC locally. A path is used as-is. A git URL is shallow-cloned into `~/memory/scratch/<repo>/<effort-slug>/poc/` (treat it as untrusted: read `package.json` scripts before installing). An archive is extracted into its own empty dir there.
-- If the effort dir already has artifacts, resume from the first missing step instead of redoing work.
+- If the effort dir already has artifacts, read `handoff.md` and resume from the first missing step instead of redoing work. Order of artifacts: `inventory.md` → `reuse-map.md` → `decisions.md` → `spec.md` → tickets + `stack.md`.
 
 ## 1. Behavior inventory (subagent, sonnet)
 Dispatch one subagent with Playwright MCP to:
@@ -47,11 +55,17 @@ Every question: recommended option first (say why in a line), a few sensible opt
 - **PR size**: indicative budget, default 1200 lines. Not a hard rule (step 5).
 - **Extras** (last, multi-select, all off by default): Storybook stories, visual-regression stories, docs, I'll describe it.
 
+Write `<effort>/decisions.md`: one entry per question with the chosen option, the reason, and any detail the user gave (including the full data-source map). It replaces the grill conversation for every later step, so leave nothing out.
+
+**Boundary → hand off.** Next command: `/poc-to-prod <same args>` (resumes at step 4).
+
 ## 4. Spec
-Run `/to-spec` (no interview). The tracker config routes the spec to `<effort>/spec.md`. Include: the feature flag name, the reuse decisions, and the testing seams per the repo's testing setup.
+Run `/to-spec` (no interview). Its "conversation" is `decisions.md`, `inventory.md` and `reuse-map.md`. Read them, not chat history. The tracker config routes the spec to `<effort>/spec.md`. Include: the feature flag name, the reuse decisions, and the testing seams per the repo's testing setup.
+
+**Boundary → hand off.** Next command: `/poc-to-prod <same args>` (resumes at step 5).
 
 ## 5. Tickets — approval gate
-Run `/to-tickets` against `spec.md`. Its aspects-first slicing applies, with these constraints:
+Run `/to-tickets` with `spec.md` as its argument (plus `decisions.md` for the size budget). Its aspects-first slicing applies, with these constraints:
 - Ticket 1 = scaffold + feature flag + first thin slice that renders real (or mocked) data behind the flag.
 - All user-visible work stays behind the flag. A flag-removal/rollout ticket only if the user wants it in scope.
 - The size budget from the grill is indicative; over-budget slices that read better need a stated reason and the user's OK.
@@ -76,11 +90,13 @@ Write `<effort>/stack.md` in the `/stack-next` format:
 Also write `<effort>/poc-sync.md` with `last-synced` set to the POC's current SHA (format per `/poc-sync`).
 
 ## 7. Hand off
+**Boundary.** Hand off per the procedure above with next command `/stack-next <effort>/stack.md`. Implementation never starts in this session.
+
 Report ≤5 bullets:
 - Epic link.
 - The ticket list in stack order.
 - The effort dir.
-- Next step: `/stack-next <effort>/stack.md` (one ticket per run, WIP commit on the integration branch, no push).
+- Next step: `/stack-next <effort>/stack.md`, already started in a new split. One ticket per fresh session: WIP commit on the integration branch, no push.
 - When the branch is stable: `/stack-split <effort>/stack.md`. After that, review fixes or merges: `/stack-sync <effort>/stack.md`.
 
-Then stop.
+Then hand off and stop.

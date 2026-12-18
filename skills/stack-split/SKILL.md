@@ -8,6 +8,8 @@ disable-model-invocation: true
 
 `/stack-split [path to stack.md]` (default as in `/stack-next`). Input: a `stack.md` with `mode: integration`, all rows `built`, and the `integration-branch`. Output: one branch + PR per row, stacked.
 
+Run in a fresh session. If this conversation holds a `/stack-next` run or planning, hand off with `herdr-handoff-split "/stack-split <stack.md>" --cwd <repo> --replace` (or `/clear` if not in Herdr). `stack.md`, the effort dir and git history are the whole context.
+
 Never bypass hooks. No `fixup!` (repo hooks may reject it). Push only with `--force-with-lease`.
 
 ## 1. Preflight
