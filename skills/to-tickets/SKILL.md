@@ -6,9 +6,9 @@ disable-model-invocation: true
 
 # To Tickets
 
-Break a plan, spec, or conversation into a set of **tickets**: tracer-bullet vertical slices, each declaring the tickets that **block** it.
+Break a plan, spec, or conversation into a set of **tickets**: slices (vertical by default), each declaring the tickets that **block** it.
 
-The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-matt-pocock-skills`.
+The issue tracker and triage label vocabulary should have been provided to you. If not, tell the user to run `/setup-engineering-skills`.
 
 ## Process
 
@@ -22,18 +22,31 @@ If you have not already explored the codebase, do so to understand the current s
 
 Look for opportunities to prefactor the code to make the implementation easier. "Make the change easy, then make the easy change."
 
-### 3. Draft vertical slices
+### 3. Show aspects, then propose slices
 
-Break the work into **tracer bullet** tickets.
+First show the **aspects of the work** that drive the split:
+
+- Layers (data/query, state, shared kit, per-screen UI, tests).
+- Screens or units and their sizes.
+- Shared vs unit-specific code.
+- Estimated lines per area.
+- Review weight per area (e.g. config/catalogue vs logic).
+- Dependencies.
+
+Then offer: a **recommended split** with a one-line reason, 2-3 sensible alternatives (e.g. vertical per screen, horizontal data layer then UI per screen, by layer), and "I'll describe it" last.
+
+Vertical tracer bullets are the default when the user has no preference. Horizontal slices are fine when the user picks them.
 
 <vertical-slice-rules>
 
-- Each slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests): vertical, NOT a horizontal slice of one layer
+- A vertical slice cuts a narrow but COMPLETE path through every layer (schema, API, UI, tests)
 - A completed slice is demoable or verifiable on its own
 - Each slice is sized to fit in a single fresh context window
 - Any prefactoring should be done first
 
 </vertical-slice-rules>
+
+Any size budget is **indicative**. If a slice that makes more sense goes over it, say so with the reason and ask before going ahead. Never split just to hit a number.
 
 Give each ticket its **blocking edges**: the other tickets that must complete before it can start. A ticket with no blockers can start immediately.
 
@@ -49,6 +62,7 @@ Present the proposed breakdown as a numbered list. For each ticket, show:
 
 Ask the user:
 
+- Is this the split you want (aspects, slice shape)?
 - Does the granularity feel right? (too coarse / too fine)
 - Are the blocking edges correct: does each ticket only depend on tickets that genuinely gate it?
 - Should any tickets be merged or split further?
@@ -57,7 +71,7 @@ Iterate until the user approves the breakdown.
 
 ### 5. Publish the tickets to the configured tracker
 
-Publish the approved tickets. **How** depends on the tracker `/setup-matt-pocock-skills` configured; the tickets are the same either way, only the shape of the blocking edges changes:
+Publish the approved tickets. **How** depends on the tracker `/setup-engineering-skills` configured; the tickets are the same either way, only the shape of the blocking edges changes:
 
 - **Local files** → write one file per ticket under `.scratch/<feature-slug>/issues/<NN>-<slug>.md`, numbered from `01` in dependency order (blockers first). Each file's "Blocked by" lists the numbers/titles it depends on. Use the per-ticket file template below: one ticket per file, never a single combined file.
 - **A real issue tracker (GitHub, Linear, …)** → publish one issue per ticket in dependency order (blockers first) so each ticket's blocking edges can reference real identifiers. Use the platform's native blocking / sub-issue relationship where it has one; otherwise set each ticket's "Blocked by" to the blocking issues. Apply the `ready-for-agent` triage label unless instructed otherwise; the tickets are agent-grabbable by construction.

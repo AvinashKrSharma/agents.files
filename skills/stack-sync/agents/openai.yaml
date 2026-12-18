@@ -1,0 +1,5 @@
+interface:
+  display_name: "Stack Sync"
+  short_description: "Restack and retarget a linear PR stack"
+policy:
+  allow_implicit_invocation: false

@@ -59,6 +59,7 @@ Quality guards:
 ### Verification
 - Never mark complete without proving it works.
 - Non-trivial changes: run the `verify` subagent (fresh context) before reporting done. No evidence, no done.
+- Run a fix command once and confirm its artifact before putting it in docs, warnings or lessons.
 - Ask: "Would a staff engineer approve this?"
 
 ### Bug Fixing
@@ -96,7 +97,7 @@ When compacting, preserve: modified files, test/check commands and their last re
 - PR URLs: parse owner/repo, use `gh -R <owner>/<repo>` and `~/git/<repo>`. Never clone.
 - Long commands (installs, test runs, CI, pushes): `run_in_background` and wait for the notification. Never `sleep N; tail` or `while …; sleep` loops.
 - Worktrees only under `<repo>/.claude/worktrees/`.
-- New branches: `avinash-sharma-<ticket>-<slug>` (overrides repo `<LAST_NAME>-` conventions). The push hook rejects other prefixes.
+- New branches: `AvinashKrSharma-<ticket>-<slug>` (gh username; overrides repo `<LAST_NAME>-` conventions). The push hook rejects other prefixes and allows force only as `--force-with-lease`.
 
 ### Herdr Orchestration
 Native subagents are the default. Use Herdr (`/agents.files:herdr-orchestrate`, e.g. `-- --agent implementer`) only when a visible, long-running, or parallel worker the user can step into is wanted.

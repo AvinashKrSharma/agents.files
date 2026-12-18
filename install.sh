@@ -74,6 +74,7 @@ install_claude_md() {
 install_statusline() {
   info "Installing statusline..."
   symlink_item "$SCRIPT_DIR/statusline/statusline-command.sh" "$CLAUDE_DIR/statusline-command.sh"
+  symlink_item "$SCRIPT_DIR/statusline/subagent-statusline.sh" "$CLAUDE_DIR/subagent-statusline.sh"
 }
 
 install_skills() {
@@ -150,7 +151,7 @@ install_settings() {
 
   local merge_expr
   read -r -d '' merge_expr <<'JQ' || true
-["suggest-compact", "block-stray-files", "session-end\\.js", "block-dangerous-git", "verify-nudge"] as $fps |
+["suggest-compact", "session-end\\.js", "block-dangerous-git", "block-long-sleep", "verify-nudge"] as $fps |
 def is_aifiles:
   .hooks[0].command as $cmd |
   ($fps | map(. as $fp | $cmd | test($fp)) | any);
@@ -230,6 +231,11 @@ uninstall() {
   if [[ -L "$sl_target" ]]; then
     rm "$sl_target"
     ok "Removed statusline-command.sh"
+  fi
+  local ssl_target="$CLAUDE_DIR/subagent-statusline.sh"
+  if [[ -L "$ssl_target" ]]; then
+    rm "$ssl_target"
+    ok "Removed subagent-statusline.sh"
   fi
 
   # Skills
@@ -324,11 +330,11 @@ install_all() {
 
   ok "Installation complete!"
   echo ""
-  info "Config:   CLAUDE.md, statusline-command.sh"
+  info "Config:   CLAUDE.md, statusline-command.sh, subagent-statusline.sh"
   info "Skills:   $(ls "$SCRIPT_DIR/skills" | wc -l | tr -d ' ') in ~/.claude/skills/"
   info "Agents:   implementer (in ~/.claude/agents/)"
   info "Contexts: Read @~/.claude/contexts/review.md in prompts"
-  info "Hooks:    suggest-compact, block-stray-files, block-dangerous-git, session-end, verify-nudge"
+  info "Hooks:    suggest-compact, block-dangerous-git, session-end, verify-nudge"
   info "Settings: portable settings merged into settings.json"
   info "Herdr:    shell helpers in ~/.local/bin/"
   echo ""

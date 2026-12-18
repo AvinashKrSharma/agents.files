@@ -93,12 +93,15 @@ If every reviewer reports 0 findings **and** this is a first review, skip Phase 
 
 ### Reviewer A -- Standards & History
 
-- **Project conventions**: if `<REPO>/CLAUDE.md` or `AGENTS.md` exists, extract its machine-checkable rules (forbidden imports, naming, file patterns, test conventions) and check the diff against them. Otherwise general best practices only.
-- **Shallow bug scan**: changed lines only. Logic errors, off-by-one, null dereference, missing awaits.
-- **Git history**: `git -C <REPO> log --oneline -10 -- <file>` per changed file. Recent reverts or patterns that conflict with this PR.
+Mechanical checks only. No judgment calls; anything needing reasoning about behavior belongs to B.
+
+- **Project conventions**: if `<REPO>/CLAUDE.md` or `AGENTS.md` exists, extract its machine-checkable rules (forbidden imports, naming, file patterns, test conventions) and check the diff against them. No such file → skip.
+- **Git history**: `git -C <REPO> log --oneline -10 -- <file>` per changed file. Flag only if this PR re-introduces code a listed commit reverted or removed.
 
 ### Reviewer B -- Correctness & Architecture
 
+- **Bug scan**: changed lines. Logic errors, off-by-one, null dereference, missing awaits.
+- **History conflicts**: `git -C <REPO> log --oneline -10 -- <file>` per changed file. Recent changes whose intent this PR contradicts.
 - **Logic**: trace control flow of each changed function. Condition order, reachable branches, edge inputs (undefined, null, empty, 0, false).
 - **Security**: data exposure, injection, client-side checks that must be server-enforced. Real risks only.
 - **Breaking changes**: search `<REPO>` for consumers of changed exports. Call sites that needed updating but weren't. Check what data a consumer actually uses before calling it broken.

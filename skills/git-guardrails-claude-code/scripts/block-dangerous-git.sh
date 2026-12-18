@@ -1,7 +1,7 @@
 #!/bin/bash
 # Blocks destructive git commands. Matches git only at command position, so text that
 # merely mentions them (grep patterns, heredocs, commit messages) passes.
-# Push: allowed only to avinash-sharma-* branches (legacy sharma-* still allowed for existing PRs), never forced, never master/main.
+# Push: allowed only to AvinashKrSharma-* branches, never master/main. Force: only --force-with-lease (no bare --force, -f, +refspec, --force-if-includes alone).
 
 INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command')
@@ -40,12 +40,14 @@ while IFS= read -r seg; do
 
   [[ "$sub" =~ ^push([[:space:]]|$) ]] || continue
   args=" ${sub#push} "
-  [[ "$args" =~ [[:space:]](--force[^[:space:]]*|-f|-[a-zA-Z]*f[a-zA-Z]*)[[:space:]] || "$args" =~ [[:space:]]\+ ]] \
-    && block "$seg" "force push"
+  # Strip --force-with-lease[=...] so only lease-guarded force pushes pass.
+  plain_args="$(printf "%s" "$args" | perl -pe "s/(?<=\\s)--force-with-lease(=\\S*)?(?=\\s)//g")"
+  [[ "$plain_args" =~ [[:space:]](--force[^[:space:]]*|-f|-[a-zA-Z]*f[a-zA-Z]*)[[:space:]] || "$plain_args" =~ [[:space:]]\+ ]] \
+    && block "$seg" "force push (only --force-with-lease is allowed)"
   [[ "$args" =~ (^|[[:space:]:/])(master|main)[[:space:]] ]] && block "$seg" "push to master/main"
-  [[ "$args" =~ [[:space:]:]((avinash-)?sharma-[^[:space:]]+)[[:space:]] ]] && continue
+  [[ "$args" =~ [[:space:]:](AvinashKrSharma-[^[:space:]]+)[[:space:]] ]] && continue
   branch=$(git -C "${gitdir:-.}" branch --show-current 2>/dev/null)
-  [[ "$branch" == avinash-sharma-* || "$branch" == sharma-* ]] || block "$seg" "push allowed only to avinash-sharma-* branches (current: '${branch:-unknown}')"
+  [[ "$branch" == AvinashKrSharma-* ]] || block "$seg" "push allowed only to AvinashKrSharma-* branches (current: '${branch:-unknown}')"
 done < <(printf '%s\n' "$COMMAND" | perl -pe 's/&&|\|\||[;|&(]/\n/g')
 
 exit 0

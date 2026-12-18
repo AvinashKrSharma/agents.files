@@ -1,0 +1,5 @@
+interface:
+  display_name: "POC to Prod"
+  short_description: "POC app -> Jira epic of slices -> stacked PRs"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Stack Next"
+  short_description: "Implement the next stacked-PR slice and stop"
+policy:
+  allow_implicit_invocation: false
