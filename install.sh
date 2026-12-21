@@ -14,6 +14,7 @@ set -euo pipefail
 #   ./install.sh --herdr      # herdr config only
 #   ./install.sh --claude-md  # CLAUDE.md only
 #   ./install.sh --statusline # statusline script only
+#   ./install.sh --cloud      # install everything except herdr (Claude Code cloud)
 #   ./install.sh --check      # report missing deps, dangling links, broken @imports
 #   ./install.sh --uninstall  # remove everything
 
@@ -26,6 +27,7 @@ CONTEXTS_DIR="${CLAUDE_DIR}/contexts"
 HOOKS_DIR="${CLAUDE_DIR}/hooks"
 SETTINGS_FILE="${CLAUDE_DIR}/settings.json"
 PORTABLE_SETTINGS="${SCRIPT_DIR}/settings/portable.json"
+CLOUD=0
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -49,6 +51,7 @@ ensure_dir() {
 symlink_item() {
   local src="$1" dst="$2" name
   name="$(basename "$dst")"
+  ensure_dir "$(dirname "$dst")"
   if [[ -L "$dst" ]]; then
     rm "$dst"
   elif [[ -e "$dst" ]]; then
@@ -139,19 +142,21 @@ install_settings() {
     return 1
   fi
 
+  local node_bin="${HOME}/.local/share/fnm/aliases/default/bin/node"
+  [[ -x "$node_bin" ]] || node_bin="node"  # not `command -v`: fnm multishell paths are ephemeral
+
   if [[ ! -f "$SETTINGS_FILE" ]]; then
     warn "settings.json not found — creating from portable settings"
-    cp "$PORTABLE_SETTINGS" "$SETTINGS_FILE"
-    ok "settings.json created"
-    return 0
+    ensure_dir "$CLAUDE_DIR"
+    echo '{}' > "$SETTINGS_FILE"
+  else
+    cp "$SETTINGS_FILE" "${SETTINGS_FILE}.bak"
+    info "Backed up to ${SETTINGS_FILE}.bak"
   fi
-
-  cp "$SETTINGS_FILE" "${SETTINGS_FILE}.bak"
-  info "Backed up to ${SETTINGS_FILE}.bak"
 
   local merge_expr
   read -r -d '' merge_expr <<'JQ' || true
-["suggest-compact", "session-end\\.js", "block-dangerous-git", "block-long-sleep", "verify-nudge"] as $fps |
+["suggest-compact", "session-end\\.js", "block-dangerous-git", "block-long-sleep", "verify-nudge", "fresh-session-gate"] as $fps |
 def is_aifiles:
   .hooks[0].command as $cmd |
   ($fps | map(. as $fp | $cmd | test($fp)) | any);
@@ -172,8 +177,8 @@ JQ
   local tmpfile
   tmpfile="$(mktemp)"
 
-  if jq --slurpfile portable "$PORTABLE_SETTINGS" \
-    ". as \$existing | \$portable[0] as \$portable | ${merge_expr}" \
+  if jq --slurpfile portable "$PORTABLE_SETTINGS" --arg node "$node_bin" \
+    ". as \$existing | \$portable[0] as \$portable | (\$portable | .hooks |= (. // {} | map_values(map(.hooks |= map(.command |= (if startswith(\"node \") then \$node + .[4:] else . end)))))) as \$portable | ${merge_expr}" \
     "$SETTINGS_FILE" > "$tmpfile" 2>&1; then
     mv "$tmpfile" "$SETTINGS_FILE"
     ok "settings.json merged"
@@ -197,7 +202,9 @@ JQ
 
 check() {
   local bad=0 dep link imp
-  for dep in jq node rtk herdr; do
+  local deps="jq node rtk herdr"
+  [[ $CLOUD -eq 1 ]] && deps="jq node"
+  for dep in $deps; do
     command -v "$dep" &>/dev/null && ok "dep: $dep" || { err "missing dep: $dep"; bad=1; }
   done
   while IFS= read -r link; do
@@ -325,8 +332,10 @@ install_all() {
   echo ""
   install_settings
   echo ""
-  install_herdr
-  echo ""
+  if [[ $CLOUD -eq 0 ]]; then
+    install_herdr
+    echo ""
+  fi
 
   ok "Installation complete!"
   echo ""
@@ -336,7 +345,7 @@ install_all() {
   info "Contexts: Read @~/.claude/contexts/review.md in prompts"
   info "Hooks:    suggest-compact, block-dangerous-git, session-end, verify-nudge, fresh-session-gate"
   info "Settings: portable settings merged into settings.json"
-  info "Herdr:    shell helpers in ~/.local/bin/"
+  [[ $CLOUD -eq 0 ]] && info "Herdr:    shell helpers in ~/.local/bin/"
   echo ""
   info "To uninstall: $0 --uninstall"
   echo ""
@@ -351,6 +360,7 @@ case "${1:-all}" in
   --herdr)      install_herdr ;;
   --claude-md)  install_claude_md ;;
   --statusline) install_statusline ;;
+  --cloud)      CLOUD=1; install_all; check || warn "check issues above (@RTK.md is expected in cloud)" ;;
   --check)      check ;;
   --uninstall)  uninstall ;;
   all|*)        install_all ;;

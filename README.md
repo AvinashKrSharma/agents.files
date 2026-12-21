@@ -21,6 +21,18 @@ Partial: `--skills --agents --contexts --hooks --settings --herdr --claude-md --
 
 Settings are deep-merged into `~/.claude/settings.json` with jq (backup at `settings.json.bak`); local keys (env, apiKeyHelper, extra plugins) are preserved.
 
+## Claude Code cloud
+
+Repo is private. Create a fine-grained read-only PAT (Contents: read, this repo only) and set it as `GH_TOKEN` in the cloud environment's env vars. Setup script:
+
+```bash
+command -v jq >/dev/null || sudo apt-get install -y jq || apt-get install -y jq
+git clone "https://x-access-token:${GH_TOKEN}@github.com/AvinashKrSharma/agents.files.git" ~/agents.files
+~/agents.files/install.sh --cloud   # everything except herdr; checks jq + node only
+```
+
+Limits: no herdr, no rtk (`@RTK.md` import stays unresolved; the installer warns, harmless), `~/memory` is ephemeral per session.
+
 ## Contents
 
 | Path | What |
