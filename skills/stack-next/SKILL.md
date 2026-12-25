@@ -10,7 +10,7 @@ One ticket per run, then **stop**. Integration mode (default): WIP commit on one
 
 **Fresh session per run.** `stack.md`, the ticket, and the effort's `spec.md` / `reuse-map.md` / `decisions.md` are the whole context. If this conversation already holds other work (planning, an earlier ticket), don't start. Hand off the same command with `herdr-handoff-split` (see step 6).
 
-Input: path to a `stack.md` (default: the only `~/memory/<repo>/*/stack.md` for the current repo; if several, ask which).
+Input: path to a `stack.md` (default: the only `~/agents/memory/<repo>/*/stack.md` for the current repo; if several, ask which).
 
 ## stack.md format
 

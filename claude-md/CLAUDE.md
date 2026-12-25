@@ -17,7 +17,7 @@ Engineering defaults. Hooks enforce git safety, branch names, force-push, sleep 
 ## Work size
 - **Small** (one file or obvious fix): do it, run the check, report.
 - **Medium** (a few files, clear design): no plan file. Failing test or repro first, make it pass, run the repo's fast check.
-- **Large** (multi-PR, cross-cutting, unclear design): plan mode → `~/memory/<repo>/todo.md` with an `Accept:` line per phase → `implementer` → `verify` subagent.
+- **Large** (multi-PR, cross-cutting, unclear design): plan mode → `~/agents/memory/<repo>/todo.md` with an `Accept:` line per phase → `implementer` → `verify` subagent.
 - Something goes sideways: stop and re-plan.
 
 ## Models and delegation
@@ -36,12 +36,12 @@ Main thread owns design, debugging, and final review. Delegate the rest; always 
 After a correction, write the lesson where it will be read:
 - One repo → that repo's CLAUDE.md/AGENTS.md (or `CLAUDE.local.md` if the file is team-shared and the lesson is personal). Leave uncommitted.
 - One skill → that skill's SKILL.md.
-- Company-wide → `~/agents.work/lessons/work.md`.
-- General → `~/lessons/general.md`, plus a proposed diff to this file; apply on approval.
+- Company-wide → `~/agents/work/lessons/work.md`.
+- General → `~/agents/lessons/general.md`, plus a proposed diff to this file; apply on approval.
 - Repeated hand-walked workflow → propose a skill.
 
 ## Environment
-- Scratch/analysis: `~/memory/<repo>/scratch/`, never in repos.
+- Scratch/analysis: `~/agents/memory/<repo>/scratch/`, never in repos.
 - Compaction: preserve modified files, check commands + last result, plan path + phase.
 - Worktree sessions: one plain command per Bash call (no pipes, `;`, `&&`, `$()`, globs, `cd &&`). On rejection, split; never resend unchanged.
 - Worktrees only under `<repo>/.claude/worktrees/`. Branches: `${AGENT_BRANCH_PREFIX}<ticket>-<slug>` (prefix only when `$AGENT_BRANCH_PREFIX` is set, by the work overlay; the push hook enforces it).
@@ -50,8 +50,8 @@ After a correction, write the lesson where it will be read:
 - Herdr only when a visible, steppable, or parallel worker is wanted; native subagents otherwise.
 
 ## Claude Code config
-- Author agents/skills/hooks/contexts/CLAUDE.md/settings in `~/agents.files/`, install with `~/agents.files/install.sh`. Never write into `~/.claude/` directly (except machine-local secrets/env).
-- Work-specific (company names, hosts, ticket keys) → `~/agents.work/`. Never auto-commit either repo.
+- Author agents/skills/hooks/contexts/CLAUDE.md/settings in `~/agents/files/`, install with `~/agents/files/install.sh`. Never write into `~/.claude/` directly (except machine-local secrets/env).
+- Work-specific (company names, hosts, ticket keys) → `~/agents/work/`. Never auto-commit either repo.
 
 @RTK.md
-@~/agents.work/lessons/work.md
+@~/agents/work/lessons/work.md

@@ -9,7 +9,7 @@ set -euo pipefail
 TASK="${1:?Usage: herdr-eod \"<task>\" [repo-dir]}"
 DIR="${2:-$PWD}"
 REPO="$(basename "$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || echo "$DIR")")"
-OUT="$HOME/memory/$REPO/scratch/eod-$(date +%F-%H%M).md"
+OUT="${AGENTS_HOME:-$HOME/agents}/memory/$REPO/scratch/eod-$(date +%F-%H%M).md"
 mkdir -p "$(dirname "$OUT")"
 
 cd "$DIR"

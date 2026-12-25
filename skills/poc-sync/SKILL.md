@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # POC Sync
 
-`/poc-sync [path to poc-sync.md]` (default: the only `~/memory/<repo>/*/poc-sync.md` for the current repo; if several, ask which).
+`/poc-sync [path to poc-sync.md]` (default: the only `~/agents/memory/<repo>/*/poc-sync.md` for the current repo; if several, ask which).
 
 Follow-up to `/poc-to-prod`: the feature already exists in prod code; the POC keeps moving. The POC is a **behavioural/visual reference only**. Never copy its code, deps or hex colours.
 
@@ -20,10 +20,10 @@ Missing `poc-sync.md` or `poc-map.md` → build them first (map from a quick rea
 ## 1. Diff (you, bash)
 - `git -C <poc-repo> fetch -q && git -C <poc-repo> log --oneline <last-synced>..<poc-branch> -- <in-scope paths>`.
 - Empty → report "nothing to sync since <last-synced>" and stop.
-- Save `git diff <last-synced>..<poc-branch> -- <in-scope paths>` to `~/memory/<repo>/scratch/poc-sync/<new-sha>.patch`.
+- Save `git diff <last-synced>..<poc-branch> -- <in-scope paths>` to `~/agents/memory/<repo>/scratch/poc-sync/<new-sha>.patch`.
 
 ## 2. Change table (subagent, haiku)
-Give it the patch path, the commit log and `poc-map.md`. It writes `~/memory/<repo>/scratch/poc-sync/<new-sha>.md` as one row per behavioural/visual change:
+Give it the patch path, the commit log and `poc-map.md`. It writes `~/agents/memory/<repo>/scratch/poc-sync/<new-sha>.md` as one row per behavioural/visual change:
 `POC commit | POC file:line | change (exact values: px, ms, formats, copy) | our file(s) via map | owning row`.
 Unmapped POC files get `our file = ?`. No judgement, no code.
 

@@ -101,8 +101,8 @@
       "Bash(gh pr review:*)",
       "Bash(gh api repos/:*)",
       "Bash(gh api user:*)",
-      "Write(~/memory/**)",
-      "Edit(~/memory/**)",
+      "Write(~/agents/memory/**)",
+      "Edit(~/agents/memory/**)",
       "Bash(herdr-handoff-split:*)"
     ]
   },

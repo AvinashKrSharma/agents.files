@@ -20,6 +20,7 @@ set -euo pipefail
 #   ./install.sh --uninstall  # remove everything
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+AGENTS_HOME="${AGENTS_HOME:-${HOME}/agents}"
 CLAUDE_DIR="${HOME}/.claude"
 HERDR_DIR="${HOME}/.config/herdr"
 SKILLS_DIR="${CLAUDE_DIR}/skills"
@@ -221,9 +222,9 @@ check() {
 }
 
 # Leak guard: tracked files must not match generic patterns or the private denylist
-# (~/agents.work/denylist.txt, one extended regex per line, kept outside this repo).
+# (~/agents/work/denylist.txt, one extended regex per line, kept outside this repo).
 leaks() {
-  local pats hit=0 deny="${HOME}/agents.work/denylist.txt"
+  local pats hit=0 deny="${AGENTS_HOME}/work/denylist.txt"
   pats='/Users/|/home/[a-z]'
   [[ -f "$deny" ]] && pats="$pats|$(grep -vE '^(#|$)' "$deny" | paste -sd'|' -)"
   if git -C "$SCRIPT_DIR" grep -nIiE "$pats" -- . ':!install.sh' ':!.githooks'; then
@@ -334,6 +335,9 @@ install_all() {
   echo "  ==================="
   echo ""
 
+  mkdir -p "$AGENTS_HOME/memory" "$AGENTS_HOME/lessons"
+  info "Data dirs: $AGENTS_HOME/{memory,lessons}"
+  echo ""
   install_claude_md
   echo ""
   install_statusline

@@ -7,7 +7,7 @@ const { execFileSync } = require('child_process');
 // - Stop: blocks once when this turn changed UI files and no `ui-check` agent ran (and HEAD has no passing report).
 // - PreToolUse Bash `gh pr create`: blocks when the branch changes UI files and HEAD has no PASS/SKIPPED ui-check report.
 // Escape hatch for gh: prefix the command with UI_CHECK_SKIP=1 (then list the UI under "Not verified:").
-// Report path (must match agents/ui-check.md): ~/memory/<repo-name>/scratch/ui-check/<sha12>/report.md
+// Report path (must match agents/ui-check.md): ~/agents/memory/<repo-name>/scratch/ui-check/<sha12>/report.md
 
 const UI_FILE = /\.(tsx|jsx|scss|css|less)$/;
 const NOT_UI = /(\.(test|spec|stories)\.|\/__tests__\/|\/playwright\/|\/cypress\/|\/jest\/)/;
@@ -35,7 +35,7 @@ function repoInfo(dir) {
 }
 
 function reportResult(info) {
-  const p = path.join(os.homedir(), 'memory', info.name, 'scratch', 'ui-check', info.sha, 'report.md');
+  const p = path.join(process.env.AGENTS_HOME || path.join(os.homedir(), 'agents'), 'memory', info.name, 'scratch', 'ui-check', info.sha, 'report.md');
   try { return (/^Result:\s*(\w+)/m.exec(fs.readFileSync(p, 'utf8')) || [])[1] || 'UNKNOWN'; }
   catch { return null; }
 }

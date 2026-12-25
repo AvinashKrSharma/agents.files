@@ -16,7 +16,7 @@ You are a **router**, not a reviewer. Review quality must not depend on your mod
 - Agent prompts are short: point the agent at its section of this file and the work dir. Do not paraphrase or paste methodology.
 - `<SKILL_FILE>` = absolute path of this SKILL.md (the skill's base directory + `/SKILL.md`).
 - `<DIR>` = `/tmp/code-review-<NUMBER>` (scratch, deleted at the end).
-- `<STATE>` = `~/memory/<REPO_NAME>/scratch/code-review/pr-<NUMBER>.sha` (last reviewed head SHA; kept).
+- `<STATE>` = `~/agents/memory/<REPO_NAME>/scratch/code-review/pr-<NUMBER>.sha` (last reviewed head SHA; kept).
 - Sessions usually start in `~/git`, not inside the repo. Never rely on cwd: every `gh` call takes `-R <OWNER>/<REPO_NAME>`, every `git` call takes `-C <REPO>`. **Never clone.**
 - In a worktree session, the worktree guard rejects `&&` chains and `$()`: run each command below as its own Bash call.
 

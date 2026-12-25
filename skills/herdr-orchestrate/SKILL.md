@@ -9,7 +9,7 @@ You are an orchestrator agent running inside Herdr (CLI or desktop app). You spa
 
 **IMPORTANT: Do NOT use the native Claude Code `Agent` tool for parallel work. Spawn real herdr agents with `herdr-agent`.**
 
-All commands go through one helper, `herdr-agent` (`~/agents.files/herdr/agent.sh`), which detects the backend and runs the right `herdr` / `herdr-core` commands. Never call those directly.
+All commands go through one helper, `herdr-agent` (`~/agents/files/herdr/agent.sh`), which detects the backend and runs the right `herdr` / `herdr-core` commands. Never call those directly.
 
 ## Prerequisites
 
@@ -106,7 +106,7 @@ Never blindly approve — always read first.
 
 ```bash
 herdr-agent prompt <name> "You are about to be closed. Do these 2 things:
-1. Write a summary of everything you did and found to ~/memory/scratch/<task-name>/findings.md
+1. Write a summary of everything you did and found to ~/agents/memory/scratch/<task-name>/findings.md
 2. Print the exact command to resume this session: run 'claude sessions list --json 2>/dev/null | python3 -c \"import json,sys; sessions=json.load(sys.stdin); print(sessions[0][\\\"id\\\"] if sessions else \\\"unknown\\\")\"' and then print: 'To resume: claude --resume <session-id>'
 Do both now." --timeout 60
 ```
@@ -152,11 +152,11 @@ done
 
 ## Implementer Worker
 
-Run an approved plan (`~/memory/<repo>/todo.md`) in a visible tab. One implementer per plan.
+Run an approved plan (`~/agents/memory/<repo>/todo.md`) in a visible tab. One implementer per plan.
 
 ```bash
 herdr-agent spawn-tab impl-<repo> --label "impl <repo>" --cwd /path/to/repo -- --agent implementer
-herdr-agent prompt impl-<repo> "Execute the plan at ~/memory/<repo>/todo.md" --timeout 600
+herdr-agent prompt impl-<repo> "Execute the plan at ~/agents/memory/<repo>/todo.md" --timeout 600
 ```
 
 If still running after the timeout, re-check (don't re-prompt):

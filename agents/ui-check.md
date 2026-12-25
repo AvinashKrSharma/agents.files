@@ -12,7 +12,7 @@ You check a UI change in a real browser. You did not write it; assume it is brok
 - The repo's `## UI check` section in its CLAUDE.md / CLAUDE.local.md / AGENTS.md: dev command, base URL, readiness probe, route map. No such section → report `SKIPPED: no UI check config` and stop.
 
 ## Steps
-1. `SHA=$(git -C <repo> rev-parse --short=12 HEAD)`; `NAME` = basename of the main checkout (`git -C <repo> rev-parse --path-format=absolute --git-common-dir`, then its parent dir), so worktrees share it. Output dir `~/memory/<NAME>/scratch/ui-check/<SHA>/`. The `ui-gate` hook reads exactly this path and the `Result:` line.
+1. `SHA=$(git -C <repo> rev-parse --short=12 HEAD)`; `NAME` = basename of the main checkout (`git -C <repo> rev-parse --path-format=absolute --git-common-dir`, then its parent dir), so worktrees share it. Output dir `~/agents/memory/<NAME>/scratch/ui-check/<SHA>/`. The `ui-gate` hook reads exactly this path and the `Result:` line.
 2. **Screens:** map `git diff --name-only <base>...HEAD` through the route map. Add any screens given in the inputs. None mapped → ask nothing, check the closest route and say so.
 3. **Dev server:** probe the base URL with `curl -sk -o /dev/null -w '%{http_code}'`. Not up → start the dev command with `run_in_background`, then poll the probe (≤ 30 tries, `sleep 10` between) until it answers.
 4. **Login:** the browser profile persists. If a screen lands on a login/SSO/org-picker page, stop and report `BLOCKED: login needed. User: open the Playwright browser (any ui-check run) and log in once; the session lasts 7 days.` Never type credentials.
