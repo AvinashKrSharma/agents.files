@@ -17,6 +17,8 @@ git clone https://github.com/AvinashKrSharma/agents.files.git ~/agents.files
 ~/agents.files/install.sh --uninstall
 ```
 
+`--leaks` greps tracked files for machine/work strings (absolute home paths, plus regexes in `~/agents.work/denylist.txt`); `--check` includes it and a pre-commit hook (`.githooks/`, wired by the installer) runs it.
+
 Partial: `--skills --agents --contexts --hooks --settings --herdr --claude-md --statusline`.
 
 Settings are deep-merged into `~/.claude/settings.json` with jq (backup at `settings.json.bak`); local keys (env, apiKeyHelper, extra plugins) are preserved.
@@ -32,6 +34,19 @@ git clone "https://x-access-token:${GH_TOKEN}@github.com/AvinashKrSharma/agents.
 ```
 
 Limits: no herdr, no rtk (`@RTK.md` import stays unresolved; the installer warns, harmless), `~/memory` is ephemeral per session.
+
+## Layout assumptions
+
+| Path | Role |
+|---|---|
+| `~/agents.files` | this repo (public-safe, no company or identity specifics) |
+| `~/agents.work` | optional private overlay: work skills, lessons, settings, `denylist.txt`. Its own `install.sh` merges `settings/work.json`. Absent on non-work machines; the `@~/agents.work/...` import in CLAUDE.md just goes unresolved |
+| `~/memory/<repo>/` | plans (`todo.md`) and `scratch/`; never inside repos |
+| `~/lessons/general.md` | general lessons |
+
+Repo checkout locations (e.g. `~/git`) are per-machine and live in the overlay, not here.
+
+Env knobs: `AGENT_BRANCH_PREFIX` (if set, the push hook only allows `<prefix>*` branches; always blocks main/master and non-lease force pushes). Set it from the overlay's `settings/work.json`.
 
 ## Contents
 

@@ -21,15 +21,15 @@ base: master
 mode: integration   # integration | per-pr (default integration)
 integration-branch: <branch-prefix><KEY>-<slug>   # integration mode only
 epic: <KEY or none>
-branch-prefix: AvinashKrSharma-
+branch-prefix: <value of $AGENT_BRANCH_PREFIX, else empty>
 pre-push:
 - <command, e.g. yarn turbo run lint build --filter=@scope/pkg>
 - <command>
 
 | # | key | slug | branch | parent | pr | status |
 |---|-----|------|--------|--------|----|--------|
-| 1 | SUMO-1 | scaffold | | master | | todo |
-| 2 | SUMO-2 | list-view | | (1) | | todo |
+| 1 | PROJ-1 | scaffold | | master | | todo |
+| 2 | PROJ-2 | list-view | | (1) | | todo |
 ```
 
 `status`: `todo` → `in-progress` → `built` (integration mode) → `pr-open` → `merged`; per-pr skips `built`. `parent` `(N)` = row N's branch.

@@ -83,7 +83,7 @@ Write `<effort>/stack.md` in the `/stack-next` format:
 - `mode: integration`.
 - `integration-branch`: `<branch-prefix><epic>-<slug>` (created by the first `/stack-next` run).
 - `epic`: the epic key.
-- `branch-prefix`: `AvinashKrSharma-`.
+- `branch-prefix`: `$AGENT_BRANCH_PREFIX` (empty when unset).
 - One row per ticket in stack order, `status: todo`. Row 1's parent is `base`, and every other row's parent is the row above.
 - `pre-push`: the commands from the repo's pre-push or CI validation section (AGENTS.md / CLAUDE.md), with the target package filled in. Include repo-specific check skills it mandates for UI changes (e.g. a dark-mode check) when a slice touches styles.
 

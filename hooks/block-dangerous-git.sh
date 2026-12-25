@@ -1,7 +1,7 @@
 #!/bin/bash
 # Blocks destructive git commands. Matches git only at command position, so text that
 # merely mentions them (grep patterns, heredocs, commit messages) passes.
-# Push: allowed only to AvinashKrSharma-* branches, never master/main. Force: only --force-with-lease (no bare --force, -f, +refspec, --force-if-includes alone).
+# Push: never master/main; if $AGENT_BRANCH_PREFIX is set, only to <prefix>* branches. Force: only --force-with-lease (no bare --force, -f, +refspec, --force-if-includes alone).
 
 INPUT=$(cat)
 COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command')
@@ -45,9 +45,10 @@ while IFS= read -r seg; do
   [[ "$plain_args" =~ [[:space:]](--force[^[:space:]]*|-f|-[a-zA-Z]*f[a-zA-Z]*)[[:space:]] || "$plain_args" =~ [[:space:]]\+ ]] \
     && block "$seg" "force push (only --force-with-lease is allowed)"
   [[ "$args" =~ (^|[[:space:]:/])(master|main)[[:space:]] ]] && block "$seg" "push to master/main"
-  [[ "$args" =~ [[:space:]:](AvinashKrSharma-[^[:space:]]+)[[:space:]] ]] && continue
+  [[ -n "${AGENT_BRANCH_PREFIX:-}" ]] || continue
+  [[ "$args" =~ [[:space:]:](${AGENT_BRANCH_PREFIX}[^[:space:]]+)[[:space:]] ]] && continue
   branch=$(git -C "${gitdir:-.}" branch --show-current 2>/dev/null)
-  [[ "$branch" == AvinashKrSharma-* ]] || block "$seg" "push allowed only to AvinashKrSharma-* branches (current: '${branch:-unknown}')"
+  [[ "$branch" == "${AGENT_BRANCH_PREFIX}"* ]] || block "$seg" "push allowed only to ${AGENT_BRANCH_PREFIX}* branches (current: '${branch:-unknown}')"
 done < <(printf '%s\n' "$COMMAND" | perl -pe 's/&&|\|\||[;|&(]/\n/g')
 
 exit 0

@@ -44,8 +44,8 @@ After a correction, write the lesson where it will be read:
 - Scratch/analysis: `~/memory/<repo>/scratch/`, never in repos.
 - Compaction: preserve modified files, check commands + last result, plan path + phase.
 - Worktree sessions: one plain command per Bash call (no pipes, `;`, `&&`, `$()`, globs, `cd &&`). On rejection, split; never resend unchanged.
-- Worktrees only under `<repo>/.claude/worktrees/`. Branches: `AvinashKrSharma-<ticket>-<slug>`.
-- PR URLs: `gh -R <owner>/<repo>` + `~/git/<repo>`; never clone. Invoke the `pr` skill before setting any PR body.
+- Worktrees only under `<repo>/.claude/worktrees/`. Branches: `${AGENT_BRANCH_PREFIX}<ticket>-<slug>` (prefix only when `$AGENT_BRANCH_PREFIX` is set, by the work overlay; the push hook enforces it).
+- PR URLs: `gh -R <owner>/<repo>` + the existing local checkout; never clone. Invoke the `pr` skill before setting any PR body.
 - Long commands (installs, tests, CI, pushes): `run_in_background`, wait for the notification.
 - Herdr only when a visible, steppable, or parallel worker is wanted; native subagents otherwise.
 

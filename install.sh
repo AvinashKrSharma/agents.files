@@ -15,6 +15,7 @@ set -euo pipefail
 #   ./install.sh --claude-md  # CLAUDE.md only
 #   ./install.sh --statusline # statusline script only
 #   ./install.sh --cloud      # install everything except herdr (Claude Code cloud)
+#   ./install.sh --leaks      # grep tracked files for machine/work-specific strings
 #   ./install.sh --check      # report missing deps, dangling links, broken @imports
 #   ./install.sh --uninstall  # remove everything
 
@@ -156,7 +157,6 @@ install_settings() {
 
   local merge_expr
   read -r -d '' merge_expr <<'JQ' || true
-["suggest-compact", "session-end\\.js", "block-dangerous-git", "block-long-sleep", "verify-nudge", "fresh-session-gate", "ui-gate", "memory-context"] as $fps |
 def is_aifiles:
   .hooks[0].command as $cmd |
   ($fps | map(. as $fp | $cmd | test($fp)) | any);
@@ -176,7 +176,11 @@ JQ
   local tmpfile
   tmpfile="$(mktemp)"
 
-  if jq --slurpfile portable "$PORTABLE_SETTINGS" --arg node "$node_bin" \
+  # Hook fingerprints = every file in hooks/ (+ the retired session-end), so re-runs replace instead of duplicate.
+  local fps
+  fps="$( (ls "$SCRIPT_DIR/hooks"; echo session-end.js) | jq -R . | jq -s .)"
+
+  if jq --slurpfile portable "$PORTABLE_SETTINGS" --arg node "$node_bin" --argjson fps "$fps" \
     ". as \$existing | \$portable[0] as \$portable | (\$portable | .hooks |= (. // {} | map_values(map(.hooks |= map(.command |= (if startswith(\"node \") then \$node + .[4:] else . end)))))) as \$portable | ${merge_expr}" \
     "$SETTINGS_FILE" > "$tmpfile" 2>&1; then
     mv "$tmpfile" "$SETTINGS_FILE"
@@ -212,7 +216,20 @@ check() {
   while IFS= read -r imp; do
     [[ -e "$CLAUDE_DIR/$imp" || -e "${imp/#\~/$HOME}" ]] || { err "unresolved import in CLAUDE.md: @$imp"; bad=1; }
   done < <(grep -oE '^@[^ ]+' "$CLAUDE_DIR/CLAUDE.md" 2>/dev/null | sed 's/^@//')
+  leaks || bad=1
   [[ $bad -eq 0 ]] && ok "check clean" || return 1
+}
+
+# Leak guard: tracked files must not match generic patterns or the private denylist
+# (~/agents.work/denylist.txt, one extended regex per line, kept outside this repo).
+leaks() {
+  local pats hit=0 deny="${HOME}/agents.work/denylist.txt"
+  pats='/Users/|/home/[a-z]'
+  [[ -f "$deny" ]] && pats="$pats|$(grep -vE '^(#|$)' "$deny" | paste -sd'|' -)"
+  if git -C "$SCRIPT_DIR" grep -nIiE "$pats" -- . ':!install.sh' ':!.githooks'; then
+    err "leak guard: matches above are machine/work-specific"; hit=1
+  fi
+  return $hit
 }
 
 # ---------------------------------------------------------------------------
@@ -331,6 +348,7 @@ install_all() {
   echo ""
   install_settings
   echo ""
+  git -C "$SCRIPT_DIR" config core.hooksPath .githooks 2>/dev/null || true
   if [[ $CLOUD -eq 0 ]]; then
     install_herdr
     echo ""
@@ -361,6 +379,7 @@ case "${1:-all}" in
   --statusline) install_statusline ;;
   --cloud)      CLOUD=1; install_all; check || warn "check issues above (@RTK.md is expected in cloud)" ;;
   --check)      check ;;
+  --leaks)      leaks && ok "no leaks" ;;
   --uninstall)  uninstall ;;
   all|*)        install_all ;;
 esac
