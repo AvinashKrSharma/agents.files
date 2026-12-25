@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Hand off to a fresh Claude session in a right split of the current pane.
-# Usage: herdr-handoff-split "<first prompt, e.g. /stack-next ~/memory/tasks/x/y/stack.md>" [--cwd DIR] [--replace]
+# Usage: herdr-handoff-split "<first prompt, e.g. /stack-next ~/memory/x/y/stack.md>" [--cwd DIR] [--replace]
 # --replace: close the calling pane a few seconds later (its session stays resumable via
 #            `claude --resume`), so chained hand-offs don't pile up panes.
 # Exit 2 = not inside herdr (caller falls back to "/clear, then run <cmd>").

@@ -10,7 +10,7 @@ One ticket per run, then **stop**. Integration mode (default): WIP commit on one
 
 **Fresh session per run.** `stack.md`, the ticket, and the effort's `spec.md` / `reuse-map.md` / `decisions.md` are the whole context. If this conversation already holds other work (planning, an earlier ticket), don't start. Hand off the same command with `herdr-handoff-split` (see step 6).
 
-Input: path to a `stack.md` (default: the only `~/memory/tasks/<repo>/*/stack.md` for the current repo; if several, ask which).
+Input: path to a `stack.md` (default: the only `~/memory/<repo>/*/stack.md` for the current repo; if several, ask which).
 
 ## stack.md format
 
@@ -57,7 +57,7 @@ Integration mode: dispatch a fresh `implementer` subagent (sonnet) with the tick
 
 ### 4. Gate
 - Run every `pre-push` command from stack.md (long ones with `run_in_background`). Fix failures at the root; never bypass hooks (`--no-verify` is forbidden).
-- **Browser gate** (both modes, UI changes): a subagent with Playwright MCP loads every changed screen on the dev server against real data. It changes time ranges and filters, checks console errors and blank or errored states, and screenshots. When fidelity isn't behaviour-only, it compares against the POC. Fix and rerun until clean.
+- **Browser gate** (both modes, UI changes): run the `ui-check` agent with the ticket's acceptance criteria. It loads every changed screen on the dev server against real data, exercises filters/time ranges, checks console errors and failed requests, and writes a SHA-stamped report + screenshots. When fidelity isn't behaviour-only, it compares against the POC. Fix and rerun until clean.
 - per-pr: run `/code-review` (or the repo's review skill) on the diff vs the parent branch; fix confirmed findings. Integration mode skips per-ticket review; one review runs at `/stack-split`.
 - Run the `verify` subagent if available, with the ticket's acceptance criteria as the plan.
 

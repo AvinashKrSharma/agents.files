@@ -40,8 +40,12 @@ if [ -n "$worktree" ]; then
   printf "  \033[35mwt:%s\033[0m" "$worktree"
 fi
 
+# Model — white on red background on Opus so expensive sessions stand out
 if [ -n "$model" ]; then
-  printf "  \033[34m%s\033[0m" "$model"
+  case "$model" in
+    *Opus*|*opus*) printf "  \033[1;97;41m %s \033[0m" "$model" ;;
+    *) printf "  \033[34m%s\033[0m" "$model" ;;
+  esac
 fi
 
 # Effort level — only shown when model exposes it

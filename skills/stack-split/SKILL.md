@@ -2,6 +2,7 @@
 name: stack-split
 description: "Cut a finished integration branch into stacked, reviewable PRs: one whole-diff code review, fix, assign files/hunks to stack.md rows, rebuild rows in order with an empty-diff invariant, gate, push and open PRs. Use when the user says the integration branch is stable, 'split the stack', or 'cut the PRs'."
 disable-model-invocation: true
+model: sonnet
 ---
 
 # Stack Split

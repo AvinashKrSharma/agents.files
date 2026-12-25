@@ -152,11 +152,11 @@ done
 
 ## Implementer Worker
 
-Run an approved plan (`~/memory/tasks/<repo>/todo.md`) in a visible tab. One implementer per plan.
+Run an approved plan (`~/memory/<repo>/todo.md`) in a visible tab. One implementer per plan.
 
 ```bash
 herdr-agent spawn-tab impl-<repo> --label "impl <repo>" --cwd /path/to/repo -- --agent implementer
-herdr-agent prompt impl-<repo> "Execute the plan at ~/memory/tasks/<repo>/todo.md" --timeout 600
+herdr-agent prompt impl-<repo> "Execute the plan at ~/memory/<repo>/todo.md" --timeout 600
 ```
 
 If still running after the timeout, re-check (don't re-prompt):

@@ -44,8 +44,10 @@ Limits: no herdr, no rtk (`@RTK.md` import stays unresolved; the installer warns
 | `contexts/` | `dev`, `review`, `research` mode prompts |
 | `hooks/suggest-compact.js` | PreToolUse Edit\|Write: suggests `/compact` after many calls |
 | `hooks/block-dangerous-git.sh` | PreToolUse Bash: blocks push, reset --hard, clean -f, branch -D |
-| `hooks/verify-nudge.js` | Stop: reminds when a turn edited files but ran no checks |
-| `hooks/session-end.js` | SessionEnd: stub summary in `~/memory/sessions/` |
+| `hooks/verify-nudge.js` | Stop: blocks once when a turn changed code but ran no checks |
+| `hooks/ui-gate.js` | Stop + `gh pr create`: blocks UI changes without a passing `ui-check` report (repos with a `## UI check` section only) |
+| `hooks/memory-context.js` | SessionStart: lists `~/memory/<repo>/` plans in context when you open a repo (worktrees resolve to the main checkout) |
+| `agents/ui-check.md` | Playwright MCP check of changed screens on the dev server; SHA-stamped report + screenshots |
 | `herdr/wt.sh` → `herdr-wt` | N (≤5) parallel Claude sessions, one worktree each |
 | `herdr/eod.sh` → `herdr-eod` | Background read-only research/triage agent → scratch report |
 | `herdr/agent.sh` → `herdr-agent` (+ `spawn-agent*.sh` shims) | Spawn/prompt/close child agents; auto-detects Herdr CLI vs desktop app |

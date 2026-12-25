@@ -24,8 +24,9 @@ The user has asked for a **retrospective**. You are suggesting improvements to t
 3. Present these candidates to the user, in order of severity. Be terse: one line per candidate plus the concrete file/check to change.
 
 4. Route durable lessons:
-   - Repo-specific → edit that repo's CLAUDE.md/AGENTS.md directly (leave uncommitted).
-   - Work-wide (company, not one repo) → `~/agents.work/lessons/`.
+   - Repo-specific → that repo's CLAUDE.md/AGENTS.md, or `CLAUDE.local.md` if personal (leave uncommitted).
+   - Skill-specific → that skill's SKILL.md.
+   - Work-wide (company, not one repo) → `~/agents.work/lessons/work.md`.
    - General → append to `~/lessons/general.md` and show a diff for `~/agents.files/claude-md/CLAUDE.md`; apply only on approval.
    Propose (don't apply) edits to checks or skills.
 

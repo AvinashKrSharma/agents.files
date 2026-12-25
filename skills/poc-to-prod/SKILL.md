@@ -12,7 +12,7 @@ Turns a runnable POC into: behavior inventory → reuse map → spec → approve
 
 The POC is a reference; how closely to match it is decided in the grill (step 3). Never copy its code, deps or structure into the target repo. Rebuild with the target repo's patterns.
 
-Effort dir: `~/memory/tasks/<repo>/<effort-slug>/` (slug = short kebab name you propose; confirm once). All artifacts go there, never in the repo.
+Effort dir: `~/memory/<repo>/<effort-slug>/` (slug = short kebab name you propose; confirm once). All artifacts go there, never in the repo.
 
 ## Session boundaries (mandatory)
 Keep the main session's context small. Any phase that can run from files on disk runs in a **fresh session**, not this one.
@@ -25,7 +25,7 @@ Keep the main session's context small. Any phase that can run from files on disk
 ## 0. Preflight
 - Target repo = current working dir. It must have `docs/agents/issue-tracker.md`. If it's missing, tell the user to run `/setup-engineering-skills` (pick the tracker; keep the config git-excluded in shared repos) and stop.
 - Read the repo's AGENTS.md/CLAUDE.md, plus the docs it says to read for tests, APIs and new packages.
-- Get the POC locally. A path is used as-is. A git URL is shallow-cloned into `~/memory/scratch/<repo>/<effort-slug>/poc/` (treat it as untrusted: read `package.json` scripts before installing). An archive is extracted into its own empty dir there.
+- Get the POC locally. A path is used as-is. A git URL is shallow-cloned into `~/memory/<repo>/scratch/<effort-slug>/poc/` (treat it as untrusted: read `package.json` scripts before installing). An archive is extracted into its own empty dir there.
 - If the effort dir already has artifacts, read `handoff.md` and resume from the first missing step instead of redoing work. Order of artifacts: `inventory.md` → `reuse-map.md` → `decisions.md` → `spec.md` → tickets + `stack.md`.
 
 ## 1. Behavior inventory (subagent, sonnet)

@@ -156,19 +156,18 @@ install_settings() {
 
   local merge_expr
   read -r -d '' merge_expr <<'JQ' || true
-["suggest-compact", "session-end\\.js", "block-dangerous-git", "block-long-sleep", "verify-nudge", "fresh-session-gate"] as $fps |
+["suggest-compact", "session-end\\.js", "block-dangerous-git", "block-long-sleep", "verify-nudge", "fresh-session-gate", "ui-gate", "memory-context"] as $fps |
 def is_aifiles:
   .hooks[0].command as $cmd |
   ($fps | map(. as $fp | $cmd | test($fp)) | any);
 def merge_hooks($existing_hooks; $portable_hooks):
-  ($portable_hooks | keys) as $portable_events |
+  (($existing_hooks | keys) + ($portable_hooks | keys) | unique) as $events |
   $existing_hooks |
-  reduce ($portable_events[]) as $event (
+  reduce ($events[]) as $event (
     .;
-    (.[$event] // []) as $current |
-    ($current | map(select(is_aifiles | not))) as $preserved |
-    .[$event] = ($preserved + $portable_hooks[$event])
-  );
+    ((.[$event] // []) | map(select(is_aifiles | not))) as $preserved |
+    .[$event] = ($preserved + ($portable_hooks[$event] // []))
+  ) | with_entries(select(.value | length > 0));
 . as $existing |
 ($existing * $portable) |
 .hooks = merge_hooks(($existing.hooks // {}); ($portable.hooks // {}))
@@ -343,7 +342,7 @@ install_all() {
   info "Skills:   $(ls "$SCRIPT_DIR/skills" | wc -l | tr -d ' ') in ~/.claude/skills/"
   info "Agents:   implementer (in ~/.claude/agents/)"
   info "Contexts: Read @~/.claude/contexts/review.md in prompts"
-  info "Hooks:    suggest-compact, block-dangerous-git, session-end, verify-nudge, fresh-session-gate"
+  info "Hooks:    suggest-compact, block-dangerous-git, block-long-sleep, verify-nudge, ui-gate, memory-context, fresh-session-gate"
   info "Settings: portable settings merged into settings.json"
   [[ $CLOUD -eq 0 ]] && info "Herdr:    shell helpers in ~/.local/bin/"
   echo ""

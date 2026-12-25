@@ -2,6 +2,7 @@
 name: stack-sync
 description: "Restack a linear PR stack described by stack.md: after a lower PR changed, rebase every descendant onto its updated parent; after a parent squash-merged, rebase the child onto base and retarget its PR. Use when the user says 'restack', 'sync the stack', 'PR N merged', or after addressing review feedback on a lower PR."
 disable-model-invocation: true
+model: sonnet
 ---
 
 # Stack Sync

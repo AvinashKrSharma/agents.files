@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Executes an approved plan/spec from ~/memory/tasks/<repo>/todo.md. Use for all non-trivial code changes after planning.
+description: Executes an approved plan/spec from ~/memory/<repo>/todo.md. Use for all non-trivial code changes after planning.
 model: sonnet
 ---
 

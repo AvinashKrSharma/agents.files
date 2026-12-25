@@ -30,17 +30,10 @@
           {
             "type": "command",
             "command": "bash ~/.claude/hooks/block-long-sleep.sh"
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "matcher": "",
-        "hooks": [
+          },
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/session-end.js"
+            "command": "node ~/.claude/hooks/ui-gate.js"
           }
         ]
       }
@@ -52,6 +45,10 @@
           {
             "type": "command",
             "command": "node ~/.claude/hooks/verify-nudge.js"
+          },
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/ui-gate.js"
           }
         ]
       }
@@ -63,6 +60,21 @@
           {
             "type": "command",
             "command": "node ~/.claude/hooks/fresh-session-gate.js"
+          },
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/herdr-tab-name.js"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/memory-context.js"
           }
         ]
       }
@@ -94,7 +106,7 @@
       "Bash(herdr-handoff-split:*)"
     ]
   },
-  "model": "opus",
+  "model": "sonnet",
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true
   },
